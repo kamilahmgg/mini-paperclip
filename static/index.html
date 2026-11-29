@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Paperclip</title>
+<style>
+:root{
+  --bg:#0b0d10; --panel:#12151a; --panel2:#181c22; --line:#252a33; --text:#e6e8eb; --muted:#8b93a1;
+  --accent:#7c9cff; --green:#3fb68b; --amber:#e5a44a; --red:#e5605a; --violet:#a78bfa;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Inter","Segoe UI",sans-serif;display:flex;height:100vh;overflow:hidden}
+a{color:var(--accent);cursor:pointer;text-decoration:none}
+aside{width:228px;flex:none;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px 10px}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 14px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.logo{width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#7c9cff,#a78bfa);display:grid;place-items:center;font-weight:700;color:#0b0d10}
+.brand b{display:block;font-size:13px}.brand small{color:var(--muted);font-size:11px}
+nav a{display:flex;justify-content:space-between;align-items:center;padding:7px 10px;border-radius:7px;color:var(--muted);margin:1px 0}
+nav a:hover{background:var(--panel2);color:var(--text)} nav a.on{background:var(--panel2);color:var(--text)}
+.count{background:var(--line);border-radius:10px;padding:0 7px;font-size:11px}
+.count.hot{background:var(--amber);color:#111}
+.side-foot{margin-top:auto;padding:10px 8px;border-top:1px solid var(--line);font-size:12px;color:var(--muted)}
+main{flex:1;overflow:auto;padding:26px 34px}
+h1{font-size:20px;margin:0 0 4px} h2{font-size:15px;margin:22px 0 10px} .sub{color:var(--muted);margin-bottom:18px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.stat b{font-size:24px;display:block}.stat span{color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse} th{color:var(--muted);font-weight:500;text-align:left;font-size:12px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line)} tr.click:hover{background:var(--panel2);cursor:pointer}
+.pill{display:inline-block;border-radius:20px;padding:1px 9px;font-size:11px;border:1px solid var(--line);white-space:nowrap}
+.s-backlog{color:var(--muted)}.s-todo{color:var(--accent);border-color:#2c3a66}.s-in_progress{color:var(--amber);border-color:#5a4220}
+.s-in_review{color:var(--violet);border-color:#43386b}.s-blocked{color:var(--red);border-color:#5e2a28}.s-done{color:var(--green);border-color:#1f4d3c}
+.s-active{color:var(--green);border-color:#1f4d3c}.s-paused{color:var(--amber);border-color:#5a4220}.s-terminated{color:var(--red);border-color:#5e2a28}
+.s-pending{color:var(--amber);border-color:#5a4220}.s-approved{color:var(--green)}.s-rejected{color:var(--red)}
+.s-running{color:var(--amber)}.s-succeeded{color:var(--green)}.s-failed{color:var(--red)}
+.id{color:var(--muted);font-family:ui-monospace,Menlo,monospace;font-size:12px}
+button,.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:6px 12px;font:inherit;cursor:pointer}
+button:hover{border-color:#3a4150} button.primary{background:var(--accent);color:#0b0d10;border:none;font-weight:600}
+button.danger{color:var(--red)} button.ok{color:var(--green)}
+input,textarea,select{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit;width:100%}
+textarea{min-height:80px;resize:vertical} label{display:block;color:var(--muted);font-size:12px;margin:10px 0 4px}
+.bar{height:6px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--green)}
+.bar i.warn{background:var(--amber)}.bar i.over{background:var(--red)}
+.muted{color:var(--muted)} .small{font-size:12px}
+.feed div{padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.feed .t{color:var(--muted);font-size:11px;margin-right:8px;font-family:ui-monospace,Menlo,monospace}
+/* org chart */
+.org{display:flex;justify-content:center;overflow:auto;padding:10px 0 30px}
+.org ul{padding-top:22px;position:relative;display:flex;justify-content:center;margin:0;padding-left:0}
+.org li{list-style:none;text-align:center;position:relative;padding:22px 8px 0}
+.org li::before,.org li::after{content:"";position:absolute;top:0;right:50%;border-top:1px solid #3a4150;width:50%;height:22px}
+.org li::after{right:auto;left:50%;border-left:1px solid #3a4150}
+.org li:only-child::before,.org li:only-child::after{display:none}.org li:only-child{padding-top:0}
+.org li:first-child::before,.org li:last-child::after{border:0 none}
+.org li:last-child::before{border-right:1px solid #3a4150;border-radius:0 6px 0 0}
+.org li:first-child::after{border-radius:6px 0 0 0}
+.org ul ul::before{content:"";position:absolute;top:0;left:50%;border-left:1px solid #3a4150;height:22px}
+.node{display:inline-block;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-width:150px;cursor:pointer}
+.node:hover{border-color:var(--accent)} .node b{display:block}.node .muted{font-size:12px}
+.node.board{background:linear-gradient(135deg,#1c2340,#241d3d);border-color:#3a4170}
+.avatar{width:30px;height:30px;border-radius:50%;display:inline-grid;place-items:center;font-weight:700;font-size:13px;color:#0b0d10;margin-bottom:4px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.live{animation:pulse 1.2s infinite}@keyframes pulse{50%{opacity:.35}}
+/* drawer & modal */
+.drawer{position:fixed;top:0;right:0;width:min(720px,94vw);height:100vh;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:24px 28px;box-shadow:-20px 0 40px #0008;z-index:5}
+.modal-bg{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:9}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;width:min(520px,94vw);max-height:90vh;overflow:auto}
+.md{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:4px 16px;overflow:auto}
+.md table{margin:8px 0}.md td,.md th{border:1px solid var(--line);padding:4px 8px}
+.md h1,.md h2,.md h3{font-size:14px;margin:14px 0 6px}
+.comment{border:1px solid var(--line);border-radius:8px;padding:9px 12px;margin:8px 0;background:var(--panel2)}
+.transcript{font-family:ui-monospace,Menlo,monospace;font-size:12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px;white-space:pre-wrap;max-height:340px;overflow:auto}
+.transcript div{padding:2px 0;border-bottom:1px dashed #1d2129}
+.banner{background:#2a2112;border:1px solid #5a4220;color:#f2c27b;border-radius:8px;padding:9px 12px;margin-bottom:16px;font-size:13px}
+.banner.live{background:#122a20;border-color:#1f4d3c;color:#8fe0bd;animation:none}
+.crumbs{color:var(--muted);font-size:12px;margin-bottom:8px}
+.toggle{display:flex;align-items:center;gap:8px;cursor:pointer}
+</style>
+</head>
+<body>
+<aside>
+  <div class="brand"><div class="logo">📎</div><div><b id="co-name">…</b><small>Mini Paperclip</small></div></div>
+  <nav id="nav"></nav>
+  <div class="side-foot">
+    <label class="toggle"><input type="checkbox" id="kill" style="width:auto"> Kill switch (halt all agents)</label>
+    <div id="mode" style="margin-top:8px"></div>
+  </div>
+</aside>
+<main id="main"></main>
+<div id="drawer"></div>
+<div id="modal"></div>
+
+<script>
+let S = null, view = location.hash.slice(1) || "dashboard", openIssue = null, openAgent = null, lastJSON = "";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const ago = ts => { const d = Date.now()/1000 - ts; return d < 60 ? Math.floor(d)+"s ago" : d < 3600 ? Math.floor(d/60)+"m ago" : d < 86400 ? Math.floor(d/3600)+"h ago" : Math.floor(d/86400)+"d ago"; };
+const money = c => "$" + (c/100).toFixed(c < 100 ? 3 : 2);
+const agent = id => S.agents.find(a => a.id === id);
+const aname = id => !id || id === "board" ? "Board" : (agent(id)?.name || "?");
+const COLORS = ["#7c9cff","#3fb68b","#e5a44a","#a78bfa","#e5605a","#4cc9f0","#f78fb3","#c3e88d"];
+const color = id => COLORS[[...(id||"")].reduce((a,c)=>a+c.charCodeAt(0),0) % COLORS.length];
+const avatar = a => `<span class="avatar" style="background:${color(a.id)}">${esc(a.name[0])}</span>`;
+const pill = s => `<span class="pill s-${s}">${esc(String(s).replace("_"," "))}</span>`;
+const isRunning = id => S.runs.some(r => r.agent_id === id && r.status === "running");
+
+async function api(path, body) {
+  const r = await fetch("/api/" + path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})});
+  const j = await r.json(); if (j.error) alert(j.error); await refresh(true); return j;
+}
+async function refresh(force) {
+  const r = await fetch("/api/state"); const txt = await r.text();
+  if (!force && txt === lastJSON) return;
+  const a = document.activeElement;
+  // don't clobber what the user is typing in the page or drawer; pick up changes next poll
+  if (!force && a && ["INPUT","TEXTAREA","SELECT"].includes(a.tagName) && a.closest("#drawer,#main")) return;
+  lastJSON = txt; S = JSON.parse(txt);
+  render();
+}
+
+/* ---------- tiny markdown ---------- */
+function md(src) {
+  const lines = esc(src).split("\n"); let out = "", inList = false, inTable = false;
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g,"<b>$1</b>").replace(/`(.+?)`/g,"<code>$1</code>").replace(/\*(.+?)\*/g,"<i>$1</i>");
+  for (let l of lines) {
+    if (/^\|/.test(l)) { if (/^\|[\s\-|:]+\|$/.test(l)) continue;
+      if (!inTable) { out += "<table>"; inTable = true; }
+      out += "<tr>" + l.split("|").slice(1,-1).map(c => "<td>"+inline(c.trim())+"</td>").join("") + "</tr>"; continue; }
+    if (inTable) { out += "</table>"; inTable = false; }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)) { if (!inList) { out += "<ul>"; inList = true; } out += "<li>"+inline(l.replace(/^\s*([-*]|\d+\.)\s+/,""))+"</li>"; continue; }
+    if (inList) { out += "</ul>"; inList = false; }
+    const h = l.match(/^(#{1,4})\s+(.*)/);
+    if (h) out += `<h${h[1].length}>${inline(h[2])}</h${h[1].length}>`;
+    else if (l.trim()) out += "<p>"+inline(l)+"</p>";
+  }
+  return out + (inList ? "</ul>" : "") + (inTable ? "</table>" : "");
+}
+
+/* ---------- layout ---------- */
+function render() {
+  $("#co-name").textContent = S.company.name;
+  const pending = S.approvals.filter(a => a.status === "pending").length;
+  const open = S.issues.filter(i => !["done","cancelled"].includes(i.status)).length;
+  const items = [["dashboard","Dashboard"],["inbox","Inbox",pending,true],["issues","Issues",open],["goals","Goals"],["org","Org Chart"],["agents","Agents",S.agents.filter(a=>a.status!=="terminated").length],["costs","Costs"],["activity","Activity"],["settings","Settings"]];
+  $("#nav").innerHTML = items.map(([k,l,n,hot]) => `<a class="${view===k?"on":""}" onclick="go('${k}')">${l}${n?`<span class="count ${hot&&n?"hot":""}">${n}</span>`:""}</a>`).join("");
+  $("#kill").checked = S.settings.kill_switch;
+  $("#mode").innerHTML = S.runtime.claude_available ? `<span class="dot" style="background:var(--green)"></span>Claude API · ${S.runtime.default_model}` : `<span class="dot" style="background:var(--amber)"></span>Simulated agents`;
+  $("#main").innerHTML = (VIEWS[view] || VIEWS.dashboard)();
+  renderDrawer();
+}
+function go(v) { view = v; location.hash = v; openIssue = openAgent = null; render(); }
+$("#kill").onchange = e => api("settings", {kill_switch: e.target.checked});
+
+function banner() {
+  if (S.settings.kill_switch) return `<div class="banner">⛔ Kill switch is ON — no heartbeats will run.</div>`;
+  return S.runtime.claude_available ? "" : `<div class="banner">Running in <b>simulated</b> mode: agents follow a script so you can demo the flow. Install the <code>anthropic</code> package and set <code>ANTHROPIC_API_KEY</code>, then restart, to have them think with Claude.</div>`;
+}
+
+/* ---------- views ---------- */
+const VIEWS = {
+dashboard() {
+  const active = S.agents.filter(a => a.status === "active");
+  const spent = S.agents.reduce((s,a) => s + a.spent_cents, 0);
+  const running = S.runs.filter(r => r.status === "running");
+  const queued = S.wakeups.filter(w => w.status === "queued");
+  const pending = S.approvals.filter(a => a.status === "pending");
+  const top = S.issues.filter(i => !i.parent_id);
+  return `${banner()}<h1>Dashboard</h1><div class="sub">${esc(S.company.mission)}</div>
+  <div class="grid">
+    <div class="card stat"><b>${active.length}</b><span>active agents</span></div>
+    <div class="card stat"><b>${S.issues.filter(i=>i.status==="in_progress").length} / ${S.issues.length}</b><span>issues in progress / total</span></div>
+    <div class="card stat"><b>${S.issues.filter(i=>i.status==="done").length}</b><span>issues done</span></div>
+    <div class="card stat"><b style="color:${pending.length?"var(--amber)":""}">${pending.length}</b><span>approvals waiting on you</span></div>
+    <div class="card stat"><b>${money(spent)}</b><span>spend this month</span></div>
+  </div>
+  <h2>Live heartbeats</h2>
+  <div class="card">${running.length || queued.length ? [...running.map(r => `<div class="row"><span class="dot live" style="background:var(--amber)"></span><b>${esc(aname(r.agent_id))}</b> is running <span class="muted small">(${esc(r.reasons.join(", "))})</span> <span class="muted small">— ${esc(r.transcript.at(-1)||"")}</span></div>`), ...queued.map(w => `<div class="row muted"><span class="dot" style="background:var(--line)"></span>${esc(aname(w.agent_id))} queued: ${esc(w.reasons.map(r=>r.reason).join(", "))}</div>`)].join("") : `<span class="muted">All agents idle. Assign an issue or wake an agent to start a heartbeat.</span>`}</div>
+  ${pending.length ? `<h2>Needs your decision</h2>${pending.map(approvalCard).join("")}` : ""}
+  <h2>Top-level work</h2>
+  <div class="card">${issueTable(top)}</div>
+  <h2>Recent activity</h2><div class="card feed">${feed(12)}</div>`;
+},
+inbox() {
+  const pend = S.approvals.filter(a => a.status === "pending"), done = S.approvals.filter(a => a.status !== "pending");
+  const blocked = S.issues.filter(i => i.status === "blocked" || (i.status==="done" && !i.parent_id));
+  return `<h1>Inbox</h1><div class="sub">You are the Board. Agents ask you for approval before hiring.</div>
+  ${pend.length ? pend.map(approvalCard).join("") : `<div class="card muted">No pending approvals.</div>`}
+  ${blocked.length ? `<h2>Results & blockers for the Board</h2><div class="card">${issueTable(blocked)}</div>` : ""}
+  <h2>History</h2><div class="card">${done.length ? `<table>${done.map(a => `<tr><td>${pill(a.status)}</td><td>Hire <b>${esc(a.payload.name)}</b> — ${esc(a.payload.title)}</td><td class="muted">requested by ${esc(aname(a.requested_by))}</td><td class="muted small">${ago(a.resolved)}</td></tr>`).join("")}</table>` : `<span class="muted">Nothing yet.</span>`}</div>`;
+},
+issues() {
+  const order = ["in_progress","todo","in_review","blocked","backlog","done"];
+  return `<div class="row" style="justify-content:space-between"><div><h1>Issues</h1><div class="sub">Every piece of work, its owner, and where it sits in the goal tree.</div></div><button class="primary" onclick="newIssueModal()">+ New issue</button></div>
+  ${order.map(st => { const list = S.issues.filter(i => i.status === st); return list.length ? `<h2>${pill(st)} <span class="muted small">${list.length}</span></h2><div class="card">${issueTable(list)}</div>` : ""; }).join("")}`;
+},
+goals() {
+  const tree = (pid, depth) => S.goals.filter(g => (g.parent_id||null) === pid).map(g => {
+    const iss = S.issues.filter(i => i.goal_id === g.id);
+    return `<div class="card" style="margin:8px 0 8px ${depth*28}px"><div class="row" style="justify-content:space-between"><div><b>🎯 ${esc(g.title)}</b><div class="muted small">${esc(g.description)}</div></div><span class="muted small">${iss.length} linked issue(s)</span></div>${iss.length?`<div style="margin-top:8px">${issueTable(iss)}</div>`:""}</div>` + tree(g.id, depth+1); }).join("");
+  return `<div class="row" style="justify-content:space-between"><div><h1>Goals</h1><div class="sub">Goal ancestry flows into every task, so agents know <i>why</i> they're doing it.</div></div><button class="primary" onclick="goalModal()">+ New goal</button></div>${tree(null,0) || `<div class="card muted">No goals.</div>`}`;
+},
+org() {
+  const node = a => `<li><div class="node" onclick="showAgent('${a.id}')">${avatar(a)}<b>${esc(a.name)} ${isRunning(a.id)?'<span class="dot live" style="background:var(--amber)"></span>':""}</b><div class="muted">${esc(a.title)}</div><div style="margin-top:6px">${pill(a.status)}</div><div class="bar" style="margin-top:8px">${budgetBar(a)}</div></div>${kids(a.id)}</li>`;
+  const kids = id => { const k = S.agents.filter(a => (a.reports_to||null) === id && a.status !== "terminated"); return k.length ? `<ul>${k.map(node).join("")}</ul>` : ""; };
+  return `<div class="row" style="justify-content:space-between"><div><h1>Org Chart</h1><div class="sub">Reporting lines decide who can delegate to whom.</div></div><button class="primary" onclick="hireModal()">+ Hire agent</button></div>
+  <div class="org"><ul><li><div class="node board"><b>🏛 The Board</b><div class="muted">You (human)</div></div>${kids(null)}</li></ul></div>`;
+},
+agents() {
+  return `<div class="row" style="justify-content:space-between"><div><h1>Agents</h1><div class="sub">Your AI employees. Each has a role, a manager, a model and a budget.</div></div><button class="primary" onclick="hireModal()">+ Hire agent</button></div>
+  <div class="card"><table><tr><th>Agent</th><th>Reports to</th><th>Status</th><th>Model</th><th>Heartbeat</th><th>Budget (month)</th><th></th></tr>
+  ${S.agents.map(a => `<tr class="click" onclick="showAgent('${a.id}')"><td>${avatar(a)} <b>${esc(a.name)}</b> <span class="muted">${esc(a.title)}</span></td><td>${esc(aname(a.reports_to))}</td><td>${pill(a.status)}${a.pause_reason==="budget"?' <span class="small" style="color:var(--red)">budget</span>':""} ${isRunning(a.id)?'<span class="dot live" style="background:var(--amber)"></span>':""}</td><td class="small">${esc(a.model)}</td><td class="small muted">${a.heartbeat_interval_sec?`every ${a.heartbeat_interval_sec}s`:"on demand"}<br>${a.last_heartbeat?ago(a.last_heartbeat):"never"}</td><td style="min-width:140px"><div class="small">${money(a.spent_cents)} / ${money(a.monthly_budget_cents)}</div><div class="bar">${budgetBar(a)}</div></td><td><button onclick="event.stopPropagation();api('agents/${a.id}/action',{action:'wake'})" ${a.status!=="active"?"disabled":""}>Wake</button></td></tr>`).join("")}
+  </table></div>`;
+},
+costs() {
+  const total = S.agents.reduce((s,a)=>s+a.spent_cents,0), budget = S.agents.filter(a=>a.status!=="terminated").reduce((s,a)=>s+a.monthly_budget_cents,0);
+  const tin = S.cost_events.reduce((s,e)=>s+e.tokens_in,0), tout = S.cost_events.reduce((s,e)=>s+e.tokens_out,0);
+  const sim = S.cost_events.some(e=>e.simulated);
+  return `<h1>Costs</h1><div class="sub">Spend is tracked per agent and per run. At 80% you get a warning; at 100% the agent is paused automatically (hard stop).</div>
+  ${sim?`<div class="banner">Some spend shown is <b>simulated</b> (estimated tokens, not real API calls).</div>`:""}
+  <div class="grid"><div class="card stat"><b>${money(total)}</b><span>spent in ${S.runtime.month}</span></div><div class="card stat"><b>${money(budget)}</b><span>total monthly budget</span></div><div class="card stat"><b>${(tin/1000).toFixed(1)}k / ${(tout/1000).toFixed(1)}k</b><span>tokens in / out</span></div><div class="card stat"><b>${S.runs.length}</b><span>heartbeat runs</span></div></div>
+  <h2>By agent</h2><div class="card"><table><tr><th>Agent</th><th>Model</th><th>Runs</th><th>Spent</th><th style="width:40%">Budget used</th></tr>
+  ${S.agents.map(a => { const runs = S.runs.filter(r=>r.agent_id===a.id); const pct = a.monthly_budget_cents ? 100*a.spent_cents/a.monthly_budget_cents : 0;
+    return `<tr><td>${avatar(a)} ${esc(a.name)}</td><td class="small">${esc(a.model)}</td><td>${runs.length}</td><td>${money(a.spent_cents)}</td><td><div class="row"><div class="bar" style="flex:1">${budgetBar(a)}</div><span class="small muted">${pct.toFixed(1)}%</span></div></td></tr>`; }).join("")}</table></div>`;
+},
+activity() { return `<h1>Activity</h1><div class="sub">Durable audit log — every action, who did it, and when.</div><div class="card feed">${feed(500)}</div>`; },
+settings() {
+  return `<h1>Settings</h1><div class="sub">Company profile and runtime.</div>
+  <div class="card"><label>Company name</label><input id="cn" value="${esc(S.company.name)}"><label>Mission</label><textarea id="cm">${esc(S.company.mission)}</textarea><div style="margin-top:12px"><button class="primary" onclick="api('company',{name:$('#cn').value,mission:$('#cm').value})">Save</button></div></div>
+  <h2>Agent runtime</h2><div class="card small">
+    <div>Anthropic SDK installed: <b>${S.runtime.sdk_installed?"yes":"no"}</b></div>
+    <div>API credentials found: <b>${S.runtime.claude_available?"yes":"no"}</b></div>
+    <div>Mode: <b>${S.runtime.claude_available?"Claude API — agents think with "+S.runtime.default_model:"Simulated"}</b></div></div>
+  <h2>Danger zone</h2><div class="card"><button class="danger" onclick="confirm('Wipe everything and reload the Brightside Snacks template?')&&api('reset')">Reset to template company</button></div>`;
+},
+};
+
+/* ---------- pieces ---------- */
+function budgetBar(a) { const p = a.monthly_budget_cents ? Math.min(100, 100*a.spent_cents/a.monthly_budget_cents) : 0; return `<i class="${p>=100?"over":p>=80?"warn":""}" style="width:${p}%"></i>`; }
+function issueTable(list) {
+  if (!list.length) return `<span class="muted">None.</span>`;
+  return `<table>${list.map(i => `<tr class="click" onclick="showIssue('${i.id}')"><td style="width:70px" class="id">${i.identifier}</td><td>${esc(i.title)}${i.parent_id?` <span class="muted small">↳ ${esc(S.issues.find(p=>p.id===i.parent_id)?.identifier||"")}</span>`:""}${i.checked_out_by?' <span class="small" style="color:var(--amber)">🔒 checked out</span>':""}</td><td style="width:120px">${pill(i.status)}</td><td style="width:130px">${i.assignee_id?esc(aname(i.assignee_id)):'<span class="muted">unassigned</span>'}</td><td style="width:80px" class="muted small">${ago(i.updated)}</td></tr>`).join("")}</table>`;
+}
+function feed(n) { return S.activity.slice(0,n).map(e => `<div><span class="t">${new Date(e.ts*1000).toLocaleTimeString()}</span><b>${esc(e.actor)}</b> <span class="muted">${esc(e.action)}</span> ${esc(e.detail)}</div>`).join("") || `<span class="muted">No activity.</span>`; }
+function approvalCard(a) {
+  const p = a.payload;
+  return `<div class="card" style="margin-bottom:10px;border-color:#5a4220"><div class="row" style="justify-content:space-between"><div><span class="pill s-pending">hire request</span> <b>${esc(p.name)}</b> — ${esc(p.title)}<div class="muted small">Requested by ${esc(aname(a.requested_by))} · reports to ${esc(aname(p.reports_to))} · budget $${p.monthly_budget_usd}/mo · ${ago(a.created)}</div><div style="margin-top:6px">${esc(p.job_description)}</div></div>
+  <div class="row"><button class="ok" onclick="api('approvals/${a.id}',{decision:'approve'})">Approve</button><button class="danger" onclick="api('approvals/${a.id}',{decision:'reject'})">Reject</button></div></div></div>`;
+}
+
+/* ---------- drawers ---------- */
+function showIssue(id) { openIssue = id; openAgent = null; renderDrawer(); }
+function showAgent(id) { openAgent = id; openIssue = null; renderDrawer(); }
+function closeDrawer() { openIssue = openAgent = null; renderDrawer(); }
+function renderDrawer() {
+  const d = $("#drawer");
+  if (openIssue) d.innerHTML = issueDrawer(S.issues.find(i => i.id === openIssue));
+  else if (openAgent) d.innerHTML = agentDrawer(agent(openAgent));
+  else d.innerHTML = "";
+}
+function goalChain(gid) { const out = []; let g = S.goals.find(x => x.id === gid); while (g) { out.unshift(g.title); g = S.goals.find(x => x.id === g.parent_id); } return out; }
+function issueGoal(i) { let c = i; while (c) { if (c.goal_id) return c.goal_id; c = S.issues.find(x => x.id === c.parent_id); } return null; }
+function issueDrawer(i) {
+  if (!i) return "";
+  const kids = S.issues.filter(c => c.parent_id === i.id), parent = S.issues.find(p => p.id === i.parent_id);
+  const gid = issueGoal(i);
+  return `<div class="drawer"><div class="row" style="justify-content:space-between"><span class="id">${i.identifier}</span><button onclick="closeDrawer()">✕</button></div>
+  ${gid?`<div class="crumbs">🎯 ${goalChain(gid).map(esc).join(" › ")}</div>`:""}
+  <h1>${esc(i.title)}</h1>
+  <div class="row" style="margin:10px 0">
+    <select style="width:auto" onchange="api('issues/${i.id}',{status:this.value})">${["backlog","todo","in_progress","in_review","blocked","done"].map(s=>`<option ${s===i.status?"selected":""} value="${s}">${s.replace("_"," ")}</option>`).join("")}</select>
+    <select style="width:auto" onchange="api('issues/${i.id}',{assignee_id:this.value})"><option value="">Unassigned</option>${S.agents.filter(a=>a.status!=="terminated").map(a=>`<option value="${a.id}" ${a.id===i.assignee_id?"selected":""}>${esc(a.name)} — ${esc(a.title)}</option>`).join("")}</select>
+    ${i.checked_out_by?'<span class="small" style="color:var(--amber)">🔒 checked out by a running heartbeat</span>':""}
+  </div>
+  <div class="muted small">Created by ${esc(aname(i.created_by))} · ${ago(i.created)}${parent?` · parent <a onclick="showIssue('${parent.id}')">${parent.identifier}</a>`:""}</div>
+  <p style="white-space:pre-wrap">${esc(i.description)}</p>
+  ${kids.length?`<h2>Sub-issues</h2><div class="card">${issueTable(kids)}</div>`:""}
+  ${i.work_product?`<h2>Work product</h2><div class="md">${md(i.work_product)}</div>`:""}
+  <h2>Thread</h2>
+  ${i.comments.map(c => `<div class="comment"><b>${esc(aname(c.author_id))}</b> <span class="muted small">${ago(c.ts)}</span><div style="white-space:pre-wrap">${esc(c.body)}</div></div>`).join("") || `<div class="muted small">No comments yet.</div>`}
+  <textarea id="cbody" placeholder="Comment as the Board — this wakes the assignee…"></textarea>
+  <div style="margin-top:8px"><button class="primary" onclick="const b=$('#cbody').value.trim(); if(b) api('issues/${i.id}/comments',{body:b})">Comment</button></div></div>`;
+}
+function agentDrawer(a) {
+  if (!a) return "";
+  const runs = S.runs.filter(r => r.agent_id === a.id), mine = S.issues.filter(i => i.assignee_id === a.id);
+  return `<div class="drawer"><div class="row" style="justify-content:space-between"><div class="row">${avatar(a)}<div><h1 style="margin:0">${esc(a.name)}</h1><div class="muted">${esc(a.title)} · reports to ${esc(aname(a.reports_to))}</div></div></div><button onclick="closeDrawer()">✕</button></div>
+  <div class="row" style="margin:14px 0">${pill(a.status)}${a.pause_reason?`<span class="small muted">paused by ${a.pause_reason}</span>`:""}
+    <button onclick="api('agents/${a.id}/action',{action:'wake'})" ${a.status!=="active"?"disabled":""}>⚡ Wake now</button>
+    ${a.status==="active"?`<button onclick="api('agents/${a.id}/action',{action:'pause'})">Pause</button>`:a.status==="paused"?`<button class="ok" onclick="api('agents/${a.id}/action',{action:'resume'})">Resume</button>`:""}
+    ${a.status!=="terminated"?`<button class="danger" onclick="confirm('Terminate ${esc(a.name)}? Open work goes back to their manager.')&&api('agents/${a.id}/action',{action:'terminate'})">Terminate</button>`:""}</div>
+  <div class="card"><label>Job description</label><textarea id="ajd">${esc(a.job_description)}</textarea>
+  <div class="row" style="align-items:flex-end"><div style="flex:1"><label>Monthly budget (USD)</label><input id="abud" type="number" step="0.5" value="${a.monthly_budget_cents/100}"></div>
+  <div style="flex:1"><label>Scheduled heartbeat (sec, 0 = off)</label><input id="ahb" type="number" value="${a.heartbeat_interval_sec}"></div>
+  <div style="flex:1.4"><label>Model</label><select id="amodel">${S.runtime.models.map(m=>`<option ${m===a.model?"selected":""}>${m}</option>`).join("")}</select></div></div>
+  <div class="row" style="margin-top:6px"><div style="flex:1"><label>Reports to</label><select id="arep"><option value="">The Board</option>${S.agents.filter(x=>x.id!==a.id&&x.status!=="terminated").map(x=>`<option value="${x.id}" ${x.id===a.reports_to?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>
+  <div style="flex:1"><label>Adapter</label><select id="aad"><option value="claude_api" ${a.adapter==="claude_api"?"selected":""}>Claude API</option><option value="simulated" ${a.adapter==="simulated"?"selected":""}>Simulated</option></select></div></div>
+  <div style="margin-top:10px"><button class="primary" onclick="api('agents/${a.id}',{job_description:$('#ajd').value,monthly_budget_usd:$('#abud').value,heartbeat_interval_sec:$('#ahb').value,model:$('#amodel').value,reports_to:$('#arep').value,adapter:$('#aad').value})">Save</button></div>
+  <div style="margin-top:12px" class="small">Spent ${money(a.spent_cents)} of ${money(a.monthly_budget_cents)} this month</div><div class="bar">${budgetBar(a)}</div></div>
+  <h2>Assigned issues</h2><div class="card">${issueTable(mine)}</div>
+  <h2>Heartbeat runs</h2>
+  ${runs.map(r => `<div class="card" style="margin-bottom:10px"><div class="row" style="justify-content:space-between"><div>${pill(r.status)} <span class="small muted">${esc(r.adapter)} · ${esc(r.reasons.join(", "))} · ${ago(r.started)}</span></div><span class="small muted">${(r.tokens_in/1000).toFixed(1)}k in / ${(r.tokens_out/1000).toFixed(1)}k out · ${money(r.cost_cents)}</span></div>
+    <div class="transcript" style="margin-top:8px">${r.transcript.map(t=>`<div>${esc(t)}</div>`).join("")||"…"}</div></div>`).join("") || `<div class="muted small">No runs yet.</div>`}</div>`;
+}
+
+/* ---------- modals ---------- */
+function modal(html) { $("#modal").innerHTML = `<div class="modal-bg" onclick="if(event.target===this)closeModal()"><div class="modal">${html}</div></div>`; }
+function closeModal() { $("#modal").innerHTML = ""; }
+const agentOpts = (sel, none="Unassigned") => `<option value="">${none}</option>` + S.agents.filter(a=>a.status!=="terminated").map(a=>`<option value="${a.id}" ${a.id===sel?"selected":""}>${esc(a.name)} — ${esc(a.title)}</option>`).join("");
+function newIssueModal() {
+  modal(`<h1>New issue</h1><label>Title</label><input id="nt"><label>Description</label><textarea id="nd"></textarea>
+  <label>Assignee (assigning wakes them)</label><select id="na">${agentOpts(S.agents.find(a=>!a.reports_to)?.id)}</select>
+  <label>Goal</label><select id="ng"><option value="">None</option>${S.goals.map(g=>`<option value="${g.id}">${esc(g.title)}</option>`).join("")}</select>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button onclick="closeModal()">Cancel</button><button class="primary" onclick="if($('#nt').value.trim()){api('issues',{title:$('#nt').value,description:$('#nd').value,assignee_id:$('#na').value,goal_id:$('#ng').value});closeModal()}">Create</button></div>`);
+}
+function goalModal() {
+  modal(`<h1>New goal</h1><label>Title</label><input id="gt"><label>Description</label><textarea id="gd"></textarea>
+  <label>Parent goal</label><select id="gp"><option value="">None (company-level)</option>${S.goals.map(g=>`<option value="${g.id}">${esc(g.title)}</option>`).join("")}</select>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button onclick="closeModal()">Cancel</button><button class="primary" onclick="if($('#gt').value.trim()){api('goals',{title:$('#gt').value,description:$('#gd').value,parent_id:$('#gp').value});closeModal()}">Create</button></div>`);
+}
+function hireModal() {
+  modal(`<h1>Hire an agent</h1><div class="muted small">As the Board you can hire directly. Agents must ask you for approval.</div>
+  <div class="row"><div style="flex:1"><label>Name</label><input id="hn"></div><div style="flex:1"><label>Title</label><input id="ht" placeholder="e.g. Product Engineer"></div></div>
+  <label>Role slug</label><input id="hr" placeholder="engineer"><label>Job description</label><textarea id="hj"></textarea>
+  <div class="row"><div style="flex:1"><label>Reports to</label><select id="hm">${agentOpts(S.agents.find(a=>!a.reports_to)?.id,"The Board")}</select></div><div style="flex:1"><label>Monthly budget (USD)</label><input id="hb" type="number" value="5"></div></div>
+  <label>Model</label><select id="hmod">${S.runtime.models.map(m=>`<option>${m}</option>`).join("")}</select>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button onclick="closeModal()">Cancel</button><button class="primary" onclick="if($('#hn').value&&$('#ht').value){api('agents',{name:$('#hn').value,title:$('#ht').value,role:$('#hr').value,job_description:$('#hj').value,reports_to:$('#hm').value,monthly_budget_usd:$('#hb').value,model:$('#hmod').value});closeModal()}">Hire</button></div>`);
+}
+
+window.onhashchange = () => { const v = location.hash.slice(1); if (v && v !== view) go(v); };
+refresh(true); setInterval(refresh, 1500);
+</script>
+</body>
+</html>
