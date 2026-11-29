@@ -1,0 +1,1146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Mini Paperclip: a company run by a team of AI agents. A TKS Build project.">
+<title>Mini Paperclip</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,650;12..96,700&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: ink-navy command rail on the left (always dark: it's the "Board room"), cool paper workspace on the right.
+   Work is shown as tickets on a board and agents as ID badges; a coral pulse marks anything live. */
+:root{
+  --bg:#eef1f6; --panel:#ffffff; --panel2:#f5f7fb; --line:#dde3ed; --fg:#0f1729; --muted:#5a647a;
+  --accent:#2f5bea; --accent-fg:#ffffff; --accent-bg:#e7edfd;
+  --live:#ff5f45; --live-bg:#ffe9e4;
+  --good:#16865a; --good-bg:#e1f3ea; --warn:#a96a0c; --warn-bg:#fbf0db; --bad:#c23a34; --bad-bg:#fae3e1; --violet:#6d4fd3; --violet-bg:#eee9fc;
+  --rail:#0f1729; --rail-2:#18223a; --rail-line:#25304b; --rail-fg:#e6eaf3; --rail-muted:#8d98b2;
+  --shadow-sm:0 1px 2px rgba(15,23,41,.06),0 1px 1px rgba(15,23,41,.04);
+  --shadow:0 18px 50px rgba(15,23,41,.18);
+  --font-display:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;
+  --font-body:"Instrument Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  --r:12px;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0a0f1c; --panel:#111829; --panel2:#162037; --line:#222c44; --fg:#e8ecf5; --muted:#8e98ae;
+  --accent:#7f9cff; --accent-fg:#0a0f1c; --accent-bg:#1a2547; --live:#ff8a70; --live-bg:#3a1d17;
+  --good:#4cc493; --good-bg:#12291f; --warn:#e8ad54; --warn-bg:#2c2312; --bad:#ef7a72; --bad-bg:#2e1716; --violet:#b29dff; --violet-bg:#231c3b;
+  --rail:#070b15; --rail-2:#111a2e; --rail-line:#1c2640;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow:0 18px 50px rgba(0,0,0,.6); color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0a0f1c; --panel:#111829; --panel2:#162037; --line:#222c44; --fg:#e8ecf5; --muted:#8e98ae;
+  --accent:#7f9cff; --accent-fg:#0a0f1c; --accent-bg:#1a2547; --live:#ff8a70; --live-bg:#3a1d17;
+  --good:#4cc493; --good-bg:#12291f; --warn:#e8ad54; --warn-bg:#2c2312; --bad:#ef7a72; --bad-bg:#2e1716; --violet:#b29dff; --violet-bg:#231c3b;
+  --rail:#070b15; --rail-2:#111a2e; --rail-line:#1c2640;
+  --shadow-sm:0 1px 2px rgba(0,0,0,.4); --shadow:0 18px 50px rgba(0,0,0,.6); color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font:14.5px/1.55 var(--font-body);margin:0;-webkit-font-smoothing:antialiased}
+.app{display:flex;height:100%;overflow:hidden}
+a{color:var(--accent);cursor:pointer;text-decoration:none}
+a:hover{text-decoration:underline}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;letter-spacing:-.02em;font-weight:650}
+h1{font-size:26px;line-height:1.15;margin:0 0 6px} h2{font-size:16px;margin:30px 0 12px} h3{font-size:15px;margin:0}
+.eyebrow{font:600 11px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+
+/* rail */
+aside{width:244px;flex:none;background:var(--rail);color:var(--rail-fg);display:flex;flex-direction:column;padding:18px 12px max(16px,env(safe-area-inset-bottom,0px)) max(12px,env(safe-area-inset-left,0px))}
+.brand{display:flex;gap:11px;align-items:center;padding:2px 8px 18px}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(140deg,#5b7cff,#2f5bea);color:#fff;display:grid;place-items:center;flex:none;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.logo svg{width:19px;height:19px}
+.brand b{display:block;font:650 14px/1.2 var(--font-display);color:#fff}
+.brand small{color:var(--rail-muted);font-size:11.5px}
+nav{display:flex;flex-direction:column;gap:2px}
+nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;color:var(--rail-muted);font-weight:500}
+nav a:hover{background:var(--rail-2);color:var(--rail-fg);text-decoration:none}
+nav a.on{background:var(--rail-2);color:#fff;box-shadow:inset 2px 0 0 #7f9cff}
+nav .sep{height:1px;background:var(--rail-line);margin:10px 8px}
+nav .group{font:600 10px/1 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:#5f6a85;padding:12px 10px 6px}
+.count{background:var(--rail-line);color:var(--rail-fg);border-radius:10px;padding:1px 7px;font-size:11px;font-variant-numeric:tabular-nums}
+.count.hot{background:var(--live);color:#fff}
+.side-foot{margin-top:auto;padding:12px 8px 0;border-top:1px solid var(--rail-line);font-size:12px;color:var(--rail-muted);display:flex;flex-direction:column;gap:10px}
+.kill{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--rail-fg);cursor:pointer}
+.switch{position:relative;width:34px;height:20px;flex:none}
+.switch input{opacity:0;width:0;height:0;position:absolute}
+.switch span{position:absolute;inset:0;background:var(--rail-line);border-radius:20px;transition:background .15s}
+.switch span::after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .15s}
+.switch input:checked+span{background:var(--live)}
+.switch input:checked+span::after{transform:translateX(14px)}
+.switch input:focus-visible+span{outline:2px solid #7f9cff;outline-offset:2px}
+
+/* workspace */
+main{flex:1;overflow:auto;padding-block:30px 70px;padding-left:max(20px,env(safe-area-inset-left,0px));padding-right:max(20px,env(safe-area-inset-right,0px));min-width:0}
+.wrap{max-width:1120px;margin:0 auto}
+.sub{color:var(--muted);margin-bottom:20px;max-width:70ch}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.between{justify-content:space-between}
+.head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px;min-width:0;box-shadow:var(--shadow-sm)}
+.stat{display:flex;flex-direction:column;gap:2px}
+.stat b{font:650 28px/1.1 var(--font-display);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.stat span{color:var(--muted);font-size:12.5px}
+.stat.hot b{color:var(--live)}
+.tbl{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{color:var(--muted);font-weight:500;text-align:left;font-size:12px}
+th,td{padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tr.click:hover{background:var(--panel2);cursor:pointer}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:20px;padding:2px 9px;font-size:11.5px;white-space:nowrap;font-weight:600}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.s-backlog,.s-skipped{background:var(--panel2);color:var(--muted)}
+.s-todo{background:var(--accent-bg);color:var(--accent)}
+.s-in_progress,.s-running{background:var(--live-bg);color:var(--live)}
+.s-paused,.s-pending{background:var(--warn-bg);color:var(--warn)}
+.s-in_review{background:var(--violet-bg);color:var(--violet)}
+.s-blocked,.s-terminated,.s-rejected,.s-failed{background:var(--bad-bg);color:var(--bad)}
+.s-done,.s-active,.s-approved,.s-succeeded{background:var(--good-bg);color:var(--good)}
+.id{color:var(--muted);font:500 12px var(--font-mono)}
+button{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 13px;font:500 13.5px var(--font-body);cursor:pointer;white-space:nowrap;box-shadow:var(--shadow-sm)}
+button:hover:not(:disabled){border-color:var(--muted)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent);font-weight:600}
+button.primary:hover:not(:disabled){filter:brightness(1.07);border-color:var(--accent)}
+button.big{padding:11px 18px;font-size:15px;border-radius:10px}
+button.danger{color:var(--bad)} button.ok{color:var(--good)}
+button.armed{background:var(--bad);color:#fff;border-color:var(--bad)}
+input,textarea,select{background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;width:100%}
+textarea{min-height:88px;resize:vertical}
+label{display:block;color:var(--muted);font-size:12.5px;font-weight:500;margin:12px 0 5px}
+.bar{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px var(--line)}
+.bar i{display:block;height:100%;background:var(--good);border-radius:4px} .bar i.warn{background:var(--warn)} .bar i.over{background:var(--bad)}
+.muted{color:var(--muted)} .small{font-size:12.5px}
+.feed>div{padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+.feed>div:last-child{border-bottom:0}
+.feed .t{color:var(--muted);font:11px var(--font-mono);margin-right:8px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;vertical-align:middle;background:var(--line)}
+.dot.on{background:var(--live);box-shadow:0 0 0 0 var(--live);animation:ping 1.4s infinite}
+@keyframes ping{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--live) 60%,transparent)}80%,100%{box-shadow:0 0 0 7px transparent}}
+@media (prefers-reduced-motion: reduce){.dot.on{animation:none}}
+
+/* hero on Start */
+.hero{background:var(--rail);color:var(--rail-fg);border-radius:18px;padding:30px 30px 26px;position:relative;overflow:hidden;margin-bottom:18px}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:320px;height:320px;border-radius:50%;background:radial-gradient(circle,rgba(127,156,255,.28),transparent 65%);pointer-events:none}
+.hero h1{color:#fff;font-size:clamp(26px,4vw,38px);max-width:18ch;margin-bottom:10px}
+.hero p{color:var(--rail-muted);max-width:60ch;margin:0 0 20px;font-size:15px}
+.hero .eyebrow{color:#7f9cff}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:26px;align-items:center;position:relative;z-index:1}
+.mini-org{display:flex;flex-direction:column;align-items:center;gap:14px}
+.mini-org .lvl{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.chip-agent{display:flex;align-items:center;gap:8px;background:var(--rail-2);border:1px solid var(--rail-line);border-radius:30px;padding:5px 12px 5px 5px;font-size:12.5px;color:var(--rail-fg)}
+.chip-agent .avatar{width:24px;height:24px;font-size:11px}
+.chip-agent.live{border-color:var(--live)}
+.chip-agent.board{background:transparent;border-style:dashed;padding-left:12px}
+.hero .seg{border-color:var(--rail-line)}
+.hero .seg button{background:transparent;color:var(--rail-muted)}
+.hero .seg button.on{background:#fff;color:var(--rail)}
+@media (max-width:860px){.hero-grid{grid-template-columns:1fr}.mini-org{display:none}}
+
+/* board (issues) */
+.board{display:grid;grid-template-columns:repeat(4,minmax(220px,1fr));gap:12px;overflow-x:auto;padding-bottom:6px}
+.col{background:var(--panel2);border:1px solid var(--line);border-radius:var(--r);padding:10px;min-width:220px;display:flex;flex-direction:column;gap:8px}
+.col-head{display:flex;justify-content:space-between;align-items:center;padding:2px 4px 4px;font:600 12.5px var(--font-body)}
+.ticket{white-space:normal;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:11px 12px;cursor:pointer;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;gap:8px;text-align:left;font:inherit;color:inherit;width:100%}
+.ticket:hover{border-color:var(--accent)}
+.ticket .t-title{font-weight:600;line-height:1.35}
+.ticket .t-meta{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.ticket.live{border-color:var(--live);box-shadow:0 0 0 3px var(--live-bg)}
+.col .empty{color:var(--muted);font-size:12.5px;padding:10px 4px}
+
+/* agents as badges */
+.badges{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.badge{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;box-shadow:var(--shadow-sm);display:flex;flex-direction:column;cursor:pointer;text-align:left;font:inherit;color:inherit;padding:0}
+.badge:hover{border-color:var(--accent)}
+.badge .strip{height:6px}
+.badge .body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.badge .who{display:flex;gap:11px;align-items:center}
+.badge .who b{display:block;font:650 15px/1.2 var(--font-display)}
+.badge .job{font-size:12.5px;color:var(--muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.avatar{width:34px;height:34px;border-radius:50%;display:inline-grid;place-items:center;font:650 14px var(--font-display);color:#fff;flex:none;vertical-align:middle}
+
+/* org chart */
+.org{overflow-x:auto;padding:14px 0 30px}
+.org>ul{min-width:max-content;margin:0 auto}
+.org ul{padding-top:24px;position:relative;display:flex;justify-content:center;margin:0;padding-left:0}
+.org li{list-style:none;text-align:center;position:relative;padding:24px 8px 0}
+.org li::before,.org li::after{content:"";position:absolute;top:0;right:50%;border-top:1.5px solid var(--line);width:50%;height:24px}
+.org li::after{right:auto;left:50%;border-left:1.5px solid var(--line)}
+.org li:only-child::before,.org li:only-child::after{display:none}.org li:only-child{padding-top:0}
+.org li:first-child::before,.org li:last-child::after{border:0 none}
+.org li:last-child::before{border-right:1.5px solid var(--line);border-radius:0 8px 0 0}
+.org li:first-child::after{border-radius:8px 0 0 0}
+.org ul ul::before{content:"";position:absolute;top:0;left:50%;border-left:1.5px solid var(--line);height:24px}
+.node{display:inline-flex;flex-direction:column;align-items:center;gap:4px;background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--c,var(--accent));border-radius:12px;padding:14px 16px;min-width:160px;cursor:pointer;font:inherit;color:inherit;box-shadow:var(--shadow-sm)}
+.node:hover{border-color:var(--accent);border-top-color:var(--c,var(--accent))}
+.node b{font:650 14.5px var(--font-display)}
+.node.board{background:var(--rail);color:#fff;border-color:var(--rail);cursor:default}
+.node.board .muted{color:var(--rail-muted)}
+.node.live{box-shadow:0 0 0 3px var(--live-bg);border-color:var(--live)}
+
+/* drawer & modal */
+.scrim{position:fixed;inset:0;background:rgba(10,15,28,.4);z-index:4}
+.drawer{position:fixed;top:0;right:0;width:min(740px,100vw);height:100%;background:var(--panel);border-left:1px solid var(--line);overflow:auto;box-shadow:var(--shadow);z-index:5;padding-block:max(24px,env(safe-area-inset-top,0px)) 40px;padding-left:26px;padding-right:max(26px,env(safe-area-inset-right,0px))}
+.modal-bg{position:fixed;inset:0;background:rgba(10,15,28,.5);display:grid;place-items:center;z-index:9;padding:16px}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px;width:min(540px,100%);max-height:90vh;overflow:auto;box-shadow:var(--shadow)}
+.md{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 18px;overflow-x:auto}
+.md table{margin:8px 0}.md td{border:1px solid var(--line);padding:5px 9px}
+.md h1,.md h2,.md h3,.md h4{font-size:15px;margin:16px 0 6px}
+.comment{border:1px solid var(--line);border-radius:10px;padding:10px 13px;margin:8px 0;background:var(--panel2)}
+.transcript{font:12px/1.55 var(--font-mono);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;white-space:pre-wrap;word-break:break-word;max-height:340px;overflow:auto}
+.transcript div{padding:3px 0;border-bottom:1px dashed var(--line)}
+.transcript div:last-child{border-bottom:0}
+.banner{border-radius:10px;padding:11px 14px;margin-bottom:16px;font-size:13.5px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between;background:var(--panel);border:1px solid var(--line)}
+.banner.warn{background:var(--warn-bg);border-color:transparent}
+.banner.good{background:var(--good-bg);border-color:transparent}
+.banner.bad{background:var(--bad-bg);border-color:transparent}
+.banner.live{background:var(--live-bg);border-color:transparent}
+.crumbs{color:var(--muted);font-size:12.5px;margin-bottom:8px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;padding:2px;gap:2px}
+.seg button{border:0;border-radius:7px;padding:5px 11px;font-size:12.5px;box-shadow:none;background:transparent;color:var(--muted)}
+.seg button.on{background:var(--fg);color:var(--bg)}
+.steps{display:flex;flex-direction:column}
+.step{display:grid;grid-template-columns:30px 1fr;gap:14px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.check{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font:600 12px var(--font-mono);color:var(--muted)}
+.check.on{background:var(--good);border-color:var(--good);color:#fff}
+.progress{height:6px;border-radius:4px;background:var(--panel2);overflow:hidden;box-shadow:inset 0 0 0 1px var(--line);margin:4px 0 6px}
+.progress i{display:block;height:100%;background:var(--good)}
+.rating{display:flex;gap:6px;flex-wrap:wrap}
+.rating button{width:40px;padding:7px 0;font-variant-numeric:tabular-nums}
+.rating button.on{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.guide{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.guide-item{display:flex;flex-direction:column;gap:5px;color:inherit}
+.guide-item:hover{border-color:var(--accent);text-decoration:none}
+.guide-item b{font:650 15px var(--font-display)}
+.guide-item .like,.like-tag{color:var(--accent);font-weight:600}
+.like-tag{display:block}
+.terms{display:grid;grid-template-columns:max-content 1fr;gap:10px 18px;margin:0}
+.terms dt{font-weight:650}.terms dd{margin:0;color:var(--muted)}
+.two{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:860px){.two{grid-template-columns:1fr}}
+@media (max-width:520px){.terms{grid-template-columns:1fr}.terms dd{margin-bottom:6px}}
+@media (max-width:760px){
+  .app{flex-direction:column}
+  aside{width:auto;padding:12px max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px))}
+  .brand{padding-bottom:10px}
+  nav{flex-direction:row;overflow-x:auto;gap:2px;padding-bottom:4px}
+  nav a{white-space:nowrap} nav .sep,nav .group{display:none}
+  nav a.on{box-shadow:inset 0 -2px 0 #7f9cff}
+  .side-foot{display:none}
+  main{padding-top:20px}
+  .hero{padding:22px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+<aside>
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M8 7v9a4 4 0 0 0 8 0V6a2.5 2.5 0 0 0-5 0v9a1 1 0 0 0 2 0V7"/></svg></div>
+    <div><b id="co-name">Mini Paperclip</b><small>Mini Paperclip · your sandbox</small></div>
+  </div>
+  <nav id="nav"></nav>
+  <div class="side-foot">
+    <label class="kill" for="kill"><span>Kill switch<br><span style="color:var(--rail-muted)">stops every agent</span></span><span class="switch"><input type="checkbox" id="kill"><span></span></span></label>
+    <div id="mode"></div>
+  </div>
+</aside>
+<main><div class="wrap" id="main"></div></main>
+</div>
+<div id="drawer"></div>
+<div id="modal"></div>
+
+<script>
+"use strict";
+/* =====================================================================
+   Mini Paperclip (browser edition)
+   A simplified replica of Paperclip — orchestration for a company of AI
+   agents. Everything runs in this page: each tester gets their own
+   sandbox company saved in their browser. Agents think with Claude
+   (via the viewer's own Claude account) or follow a demo script.
+   ===================================================================== */
+const STORE_KEY = "mini-paperclip-v1";
+const PRICES = { "Opus-class": [4, 20] };   // $/1M tokens for the estimate
+const MAX_AUTO_HEARTBEATS = 10;              // per Board action, then ask to continue
+// Hosting outside Claude (e.g. GitHub Pages): agents use the demo script there.
+const CLAUDE_URL = "https://claude.ai/artifact/QcWpeFoT5RF3a71dq6xTR9";   // the version with live Claude agents
+const FEEDBACK_FORM_URL = "";                                              // optional: a Google Form link for public testers
+const IN_CLAUDE = !!(window.claude && window.claude.use);
+
+let S = null;
+let view = (location.hash || "").slice(1) || "start";
+let openIssue = null, openAgent = null;
+let SAMPLE = null, SAMPLE_TOOLS = false, DB = null, USER = null, IS_OWNER = false, MY_ID = null;
+let runtimeReady = false;
+let busy = false, autoBudget = 0, needContinue = false, currentCtl = null, liveText = "";
+let notice = null;  // {kind, text}
+let feedbackRows = null, feedbackErr = null;
+
+/* ---------------- helpers ---------------- */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const now = () => Date.now() / 1000;
+const nid = p => p + "_" + Math.random().toString(36).slice(2, 10);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const ago = ts => { const d = now() - ts; return d < 60 ? Math.max(0, Math.floor(d)) + "s ago" : d < 3600 ? Math.floor(d/60) + "m ago" : d < 86400 ? Math.floor(d/3600) + "h ago" : Math.floor(d/86400) + "d ago"; };
+const money = c => "$" + (c/100).toFixed(c < 100 ? 3 : 2);
+const agent = id => S.agents.find(a => a.id === id);
+const issueBy = ref => { ref = String(ref || "").trim().toLowerCase(); return S.issues.find(i => i.id === ref || i.identifier.toLowerCase() === ref); };
+const goalBy = id => S.goals.find(g => g.id === id);
+const aname = id => !id || id === "board" ? "Board" : (agent(id)?.name || "?");
+const COLORS = ["#4f6bed","#1f8a5f","#b7791f","#7c5cd6","#c2413b","#0e8aa8","#c2417a","#5b7a1f"];
+const color = id => COLORS[[...(id || "")].reduce((a, c) => a + c.charCodeAt(0), 0) % COLORS.length];
+const avatar = a => `<span class="avatar" style="background:${color(a.id)}">${esc(a.name[0] || "?")}</span>`;
+const pill = s => `<span class="pill s-${esc(s)}">${esc(String(s).replace("_", " "))}</span>`;
+const monthKey = () => new Date().toISOString().slice(0, 7);
+
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
+function load() {
+  try { const raw = localStorage.getItem(STORE_KEY); if (raw) { S = JSON.parse(raw); } } catch (e) { S = null; }
+  if (!S || !S.company) seed();
+  // clean up runs interrupted by a reload
+  S.runs.forEach(r => { if (r.status === "running") { r.status = "failed"; r.transcript.push("[page reloaded during run]"); } });
+  S.wakeups.forEach(w => { if (w.status === "running") w.status = "queued"; });
+  S.issues.forEach(i => i.checked_out_by = null);
+}
+
+/* ---------------- seed company ---------------- */
+function makeAgent(name, role, title, reportsTo, job, budgetUsd) {
+  return { id: nid("agt"), name, role, title, reports_to: reportsTo, job_description: job,
+    status: "active", pause_reason: null, adapter: "auto",
+    monthly_budget_cents: Math.round(budgetUsd * 100), spent_cents: 0, spent_month: monthKey(),
+    last_heartbeat: null, created: now() };
+}
+function seed() {
+  S = { company: { name: "Brightside Snacks", prefix: "BRI",
+          mission: "Build the #1 healthy snack brand for students, run by an AI workforce.", counter: 0 },
+        settings: { kill: false, tier: "quick", mode: "auto", demo_hire: false },
+        flags: {}, goals: [], agents: [], issues: [], approvals: [], wakeups: [], runs: [], activity: [] };
+  const g1 = { id: nid("goal"), title: "Reach 1,000 paying customers in 90 days", description: "Launch our first product line and prove demand.", parent_id: null, created: now() };
+  const g2 = { id: nid("goal"), title: "Launch the first product line", description: "Pick the product, price it, and get it in front of students.", parent_id: g1.id, created: now() };
+  S.goals.push(g1, g2);
+  const ceo = makeAgent("Ava", "ceo", "Chief Executive Officer", null, "Owns company strategy. Breaks goals into workstreams, delegates them to direct reports, reviews their output and reports results to the Board.", 2);
+  const r = makeAgent("Riley", "research", "Research Analyst", ceo.id, "Researches markets, customers and competitors. Delivers concise findings with clear recommendations.", 1);
+  const m = makeAgent("Marco", "marketing", "Chief Marketing Officer", ceo.id, "Owns positioning, branding, channels and launch campaigns.", 1);
+  const f = makeAgent("Fiona", "finance", "Financial Analyst", ceo.id, "Builds pricing models, unit economics, budgets and financial forecasts.", 1);
+  S.agents.push(ceo, r, m, f);
+  const root = newIssue("Create the 90-day launch strategy",
+    "Produce a launch strategy that gets us to 1,000 paying customers in 90 days. Delegate research, marketing and financial work to your team, then combine their work into one plan for the Board.",
+    { assignee: ceo.id, goal: g2.id, by: "board", wake: false });
+  log("Board", "company.created", "Created Brightside Snacks from the template");
+  save();
+}
+
+/* ---------------- core model ---------------- */
+function log(actor, action, detail) {
+  S.activity.unshift({ id: nid("act"), ts: now(), actor, action, detail });
+  S.activity.length = Math.min(S.activity.length, 400);
+}
+const directReports = id => S.agents.filter(a => a.reports_to === id && a.status !== "terminated");
+const subtree = id => directReports(id).flatMap(r => [r, ...subtree(r.id)]);
+function goalChain(gid) { const out = []; let g = goalBy(gid); while (g) { out.unshift(g); g = goalBy(g.parent_id); } return out; }
+function issueGoal(i) { let c = i; while (c) { if (c.goal_id) return c.goal_id; c = c.parent_id ? S.issues.find(x => x.id === c.parent_id) : null; } return null; }
+
+function enqueue(agentId, reason, issueId) {
+  const a = agent(agentId); if (!a || a.status === "terminated") return;
+  const q = S.wakeups.find(w => w.agent_id === agentId && w.status === "queued");
+  const entry = { reason, issue_id: issueId || null, ts: now() };
+  if (q) q.reasons.push(entry);  // coalesce
+  else S.wakeups.push({ id: nid("wk"), agent_id: agentId, status: "queued", created: now(), reasons: [entry] });
+  if (S.wakeups.length > 200) S.wakeups.splice(0, S.wakeups.length - 200);
+}
+function newIssue(title, description, { assignee = null, parent = null, goal = null, by = "board", wake = true } = {}) {
+  S.company.counter += 1;
+  const i = { id: nid("iss"), identifier: S.company.prefix + "-" + S.company.counter, title, description,
+    status: assignee ? "todo" : "backlog", assignee_id: assignee, parent_id: parent, goal_id: goal,
+    created_by: by, created: now(), updated: now(), checked_out_by: null, work_product: "", comments: [] };
+  S.issues.push(i);
+  log(aname(by), "issue.created", `${i.identifier} "${title}"${assignee ? " → " + aname(assignee) : ""}`);
+  if (wake && assignee && assignee !== by) enqueue(assignee, "assigned", i.id);
+  return i;
+}
+function addComment(i, author, body) {
+  i.comments.push({ id: nid("cmt"), author_id: author || "board", body, ts: now() });
+  i.updated = now();
+  log(aname(author), "issue.commented", `${i.identifier}: ${body.slice(0, 120)}`);
+  if (i.assignee_id && i.assignee_id !== author && i.status !== "done") enqueue(i.assignee_id, "comment", i.id);
+}
+function setStatus(i, status, actor, wp) {
+  const old = i.status; i.status = status; i.updated = now();
+  if (wp) i.work_product = wp;
+  log(aname(actor), "issue.status", `${i.identifier} ${old} → ${status}`);
+  if ((status === "done" || status === "blocked") && i.parent_id) {
+    const p = S.issues.find(x => x.id === i.parent_id);
+    if (p && p.assignee_id && p.assignee_id !== actor) enqueue(p.assignee_id, "child_" + status, p.id);
+  }
+}
+
+/* ---------------- budgets (estimated) ---------------- */
+function rollMonth(a) { if (a.spent_month !== monthKey()) { a.spent_month = monthKey(); a.spent_cents = 0; } }
+function overBudget(a) { rollMonth(a); return a.monthly_budget_cents > 0 && a.spent_cents >= a.monthly_budget_cents; }
+function recordCost(a, run, tin, tout) {
+  const [pin, pout] = PRICES["Opus-class"];
+  const cents = (tin * pin + tout * pout) / 1e6 * 100;
+  rollMonth(a);
+  const before = a.spent_cents; a.spent_cents += cents;
+  run.cost_cents += cents; run.tokens_in += tin; run.tokens_out += tout;
+  const b = a.monthly_budget_cents;
+  if (b && before < 0.8 * b && a.spent_cents >= 0.8 * b) log("System", "budget.warning", `${a.name} has used 80% of the monthly budget`);
+}
+
+/* ---------------- the agents' toolbox ---------------- */
+function makeToolbox(a, run) {
+  const view1 = i => ({ id: i.identifier, title: i.title, status: i.status,
+    assignee: i.assignee_id ? aname(i.assignee_id) : null,
+    parent: i.parent_id ? S.issues.find(x => x.id === i.parent_id)?.identifier : null });
+  const canAssign = id => id === a.id || id === a.reports_to || subtree(a.id).some(x => x.id === id);
+  return {
+    list_my_issues() { return { issues: S.issues.filter(i => i.assignee_id === a.id && i.status !== "done").map(view1) }; },
+    get_issue({ issue_id }) {
+      const i = issueBy(issue_id); if (!i) return { error: `No issue ${issue_id}` };
+      const gid = issueGoal(i);
+      return Object.assign(view1(i), { description: i.description,
+        goal_ancestry: gid ? goalChain(gid).map(g => g.title) : [],
+        work_product: i.work_product,
+        comments: i.comments.slice(-8).map(c => ({ author: aname(c.author_id), body: c.body })),
+        children: S.issues.filter(c => c.parent_id === i.id).map(c => Object.assign(view1(c), { work_product: c.work_product })) });
+    },
+    checkout_issue({ issue_id }) {
+      const i = issueBy(issue_id); if (!i) return { error: `No issue ${issue_id}` };
+      if (i.assignee_id !== a.id) return { error: `${i.identifier} is not assigned to you` };
+      if (i.checked_out_by && i.checked_out_by !== run.id) return { error: `${i.identifier} is checked out by another run` };
+      i.checked_out_by = run.id;
+      if (i.status === "todo" || i.status === "backlog") setStatus(i, "in_progress", a.id);
+      return { ok: true, issue: i.identifier, status: i.status };
+    },
+    create_issue({ title, description, assignee_name, parent_id }) {
+      if (!title) return { error: "title is required" };
+      let as = null;
+      if (assignee_name) {
+        const n = String(assignee_name).toLowerCase();
+        as = S.agents.find(x => x.status !== "terminated" && x.name.toLowerCase() === n);
+        if (!as) return { error: `No agent named ${assignee_name}. Use list_org_chart.` };
+        if (!canAssign(as.id)) return { error: "You can only assign work to yourself, your reports, or your manager." };
+      }
+      const p = parent_id ? issueBy(parent_id) : null;
+      if (parent_id && !p) return { error: `No parent issue ${parent_id}` };
+      const i = newIssue(String(title), String(description || ""), { assignee: as?.id || null, parent: p?.id || null, by: a.id });
+      return { ok: true, issue: i.identifier, assignee: as ? as.name : null };
+    },
+    comment({ issue_id, body }) {
+      const i = issueBy(issue_id); if (!i) return { error: `No issue ${issue_id}` };
+      addComment(i, a.id, String(body || "")); return { ok: true };
+    },
+    update_issue({ issue_id, status, work_product }) {
+      const i = issueBy(issue_id); if (!i) return { error: `No issue ${issue_id}` };
+      if (i.assignee_id !== a.id) return { error: `Only the assignee can change ${i.identifier}` };
+      if (i.checked_out_by !== run.id) return { error: `Checkout ${i.identifier} first (checkout_issue)` };
+      if (!["in_progress","in_review","blocked","done"].includes(status)) return { error: "Invalid status" };
+      if (status === "done" && !(work_product || i.work_product)) return { error: "Provide a work_product when completing an issue" };
+      setStatus(i, status, a.id, work_product ? String(work_product) : null);
+      return { ok: true, issue: i.identifier, status };
+    },
+    list_org_chart() {
+      return { org: S.agents.filter(x => x.status !== "terminated").map(x => ({ name: x.name, title: x.title, status: x.status,
+        reports_to: x.reports_to ? aname(x.reports_to) : "Board", job: x.job_description })) };
+    },
+    request_hire({ name, title, role, job_description, monthly_budget_usd, reports_to_name }) {
+      let mgr = a;
+      if (reports_to_name) { mgr = S.agents.find(x => x.name.toLowerCase() === String(reports_to_name).toLowerCase()); if (!mgr) return { error: `No agent named ${reports_to_name}` }; }
+      if (!name || !title) return { error: "name and title are required" };
+      S.approvals.unshift({ id: nid("apr"), type: "hire_agent", status: "pending", requested_by: a.id, created: now(), resolved: null,
+        payload: { name: String(name), title: String(title), role: String(role || "general"), job_description: String(job_description || ""),
+                   monthly_budget_usd: Math.max(0.1, Number(monthly_budget_usd) || 1), reports_to: mgr.id } });
+      log(a.name, "approval.requested", `Hire ${name} (${title}) — awaiting the Board`);
+      return { ok: true, message: "Hire request sent to the Board. You'll be woken when it's decided." };
+    },
+  };
+}
+const TOOL_DEFS = [
+  { name: "list_my_issues", description: "List the open issues assigned to you. Returns id, title, status, parent.", schema: { type: "object", properties: {} } },
+  { name: "get_issue", description: "Read one issue in full: description, goal ancestry, comments, and child issues with their work products.", schema: { type: "object", properties: { issue_id: { type: "string", description: "e.g. BRI-3" } }, required: ["issue_id"] } },
+  { name: "checkout_issue", description: "Claim an issue assigned to you before working on it. Required before update_issue.", schema: { type: "object", properties: { issue_id: { type: "string" } }, required: ["issue_id"] } },
+  { name: "create_issue", description: "Create an issue. To delegate, set parent_id to the issue it supports and assignee_name to one of your direct reports. Assigning wakes the assignee.", schema: { type: "object", properties: { title: { type: "string" }, description: { type: "string" }, assignee_name: { type: "string" }, parent_id: { type: "string" } }, required: ["title", "description"] } },
+  { name: "comment", description: "Post a comment on an issue. Wakes the assignee if it is someone else.", schema: { type: "object", properties: { issue_id: { type: "string" }, body: { type: "string" } }, required: ["issue_id", "body"] } },
+  { name: "update_issue", description: "Change the status of an issue you have checked out. Use status 'done' with a complete markdown work_product (your deliverable) when finished. Finishing a sub-issue wakes the parent issue's owner.", schema: { type: "object", properties: { issue_id: { type: "string" }, status: { type: "string", enum: ["in_progress","in_review","blocked","done"] }, work_product: { type: "string" } }, required: ["issue_id", "status"] } },
+  { name: "list_org_chart", description: "See every agent: name, title, manager and job.", schema: { type: "object", properties: {} } },
+  { name: "request_hire", description: "Ask the Board to approve hiring a new agent. Only when no existing agent can do the work.", schema: { type: "object", properties: { name: { type: "string" }, title: { type: "string" }, role: { type: "string" }, job_description: { type: "string" }, monthly_budget_usd: { type: "number" }, reports_to_name: { type: "string" } }, required: ["name", "title", "job_description"] } },
+];
+
+/* ---------------- adapters ---------------- */
+function agentBrief(a, w) {
+  const mgr = agent(a.reports_to), reps = directReports(a.id);
+  const goals = S.goals.map(g => "- " + goalChain(g.id).map(x => x.title).join(" › ")).join("\n");
+  const reasons = w.reasons.map(r => { const i = r.issue_id ? S.issues.find(x => x.id === r.issue_id) : null; return "- " + r.reason.replace("_", " ") + (i ? " on " + i.identifier : ""); }).join("\n");
+  const mine = makeToolbox(a, { id: null }).list_my_issues().issues;
+  return `You are ${a.name}, ${a.title} at ${S.company.name}, a company whose whole workforce is AI agents. You act only through the tools provided.
+Company mission: ${S.company.mission}
+Company goals:
+${goals || "- (none)"}
+
+Your job: ${a.job_description}
+You report to: ${mgr ? mgr.name + " (" + mgr.title + ")" : "the Board (the human owner)"}.
+Your direct reports: ${reps.map(r => r.name + " (" + r.title + ")").join(", ") || "none"}.
+
+How this company works:
+- Work is tracked as issues. You act only during a heartbeat, when something wakes you.
+- checkout_issue before working on an issue; only the assignee can change its status.
+- If you have direct reports, delegate: create sub-issues (parent_id = your issue) assigned to the right report, with a clear brief. Don't do their work for them. You will be woken when their sub-issues finish; then read them with get_issue and combine the results into your own deliverable.
+- If you have no reports, do the work yourself, then update_issue(status "done", work_product = your full deliverable in markdown, 150-350 words, concrete numbers).
+- If you are waiting on others, end the heartbeat. Do not repeat work that is already done.
+- New agents need Board approval: request_hire only if nobody on the team can do the work.
+- Each action costs money, so be efficient.
+
+HEARTBEAT. You were woken because:
+${reasons}
+
+Your open assignments:
+${mine.length ? JSON.stringify(mine) : "(none)"}
+
+Use your tools now. When you have done what you can this heartbeat, reply with one or two sentences saying what you did.`;
+}
+
+async function runClaude(a, run, w, tb) {
+  const prompt = agentBrief(a, w);
+  let toolChars = 0, rounds = 1;
+  const tools = TOOL_DEFS.map(t => ({ name: t.name, description: t.description, inputSchema: t.schema,
+    execute: (input) => {
+      if (a.status !== "active" || S.settings.kill) throw new Error("The Board has paused you. Stop now.");
+      const args = input && typeof input === "object" ? input : {};
+      const out = tb[t.name](args);
+      rounds += 1; toolChars += JSON.stringify(args).length;
+      run.transcript.push(`🔧 ${t.name}(${JSON.stringify(args).slice(0, 220)}) → ${JSON.stringify(out).slice(0, 220)}`);
+      save(); renderSoon();
+      if (out && out.error) throw new Error(out.error);
+      return out;
+    } }));
+  currentCtl = new AbortController();
+  liveText = "";
+  try {
+    const res = await SAMPLE(prompt, { tools, signal: currentCtl.signal, modelTier: S.settings.tier,
+      onText: ({ text }) => { liveText = text; renderSoon(); } });
+    if (res.text.trim()) run.transcript.push("💬 " + res.text.trim().slice(-1200));
+    if (res.truncated) run.transcript.push("[answer was cut short]");
+  } finally {
+    // Estimate: every round re-reads the prompt; output = tool args + text.
+    recordCost(a, run, Math.round(prompt.length / 4) * Math.min(rounds, 8), Math.round((toolChars + liveText.length) / 4));
+    currentCtl = null; liveText = "";
+  }
+}
+
+/* scripted behaviour for demo mode */
+const ROLE_TASKS = {
+  research: ["Market research: target customers & competitors", "Identify our target customer segments, their needs, and the top 3 competitors. Recommend where we can win."],
+  marketing: ["Go-to-market & launch campaign plan", "Define positioning, the top acquisition channels, and a week-by-week launch campaign."],
+  finance: ["Financial model: pricing, unit economics & 90-day budget", "Propose pricing, estimate unit economics, and allocate a 90-day budget across teams."],
+  writer: ["Write launch content", "Draft the landing page copy and three social posts for launch."],
+};
+const DELIVERABLES = {
+  research: "## Market research findings\n**Target segments**\n1. University students (18–24) living on campus: snack between classes, price-sensitive, care about health.\n2. Grad students & young professionals: buy in bulk, value convenience and subscriptions.\n\n**Competitors**\n| Brand | Strength | Weakness |\n|---|---|---|\n| KIND | Trusted, everywhere | $2+/bar, not student-focused |\n| RXBAR | Clean label | Polarising taste |\n| Store brands | Cheap | Bland, no community |\n\n**Recommendation:** win on price-per-snack plus campus community. Launch a $1/snack subscription box with campus ambassadors.",
+  marketing: "## Go-to-market plan\n**Positioning:** healthy snacks that fit a student budget.\n\n**Channels**\n1. Campus ambassador program (10 schools, free boxes + commission)\n2. TikTok/Instagram short-form: taste tests, study-session content\n3. Student discount platforms\n\n**Launch campaign**\n- Weeks 1–2: recruit ambassadors, seed 500 sample packs\n- Weeks 3–6: Finals Fuel content push + referral code (give $5, get $5)\n- Weeks 7–12: scale the best schools, retarget sample takers\n\n**Target:** 1,000 subscribers by day 90 at CAC ≤ $12.",
+  finance: "## Financial model (90 days)\n**Pricing:** $19/month box (20 snacks ≈ $0.95 each). One-off box $24.\n\n**Unit economics per box**\n- COGS $7.40 · packaging & shipping $4.10 → **gross margin $7.50 (39%)**\n- CAC $12 → payback ≈ 1.6 months; lifetime 5 months → LTV ≈ $37.50, **LTV:CAC ≈ 3.1x**\n\n**90-day budget: $18,000**\n| Area | Amount |\n|---|---|\n| Inventory & fulfilment | $7,000 |\n| Marketing & ambassadors | $8,000 |\n| Tools & ops | $1,500 |\n| Reserve | $1,500 |",
+  writer: "## Launch content\n**Landing page hero:** Snack smarter. Spend less. Healthy snacks for $1 each, delivered to campus.\n\n- **Post 1:** POV: finals week and your snack drawer actually has something healthy in it #FinalsFuel\n- **Post 2:** We asked 100 students what they snack on. The answer was sad. So we fixed it.\n- **Post 3:** Refer a friend and you both get $5 off.",
+};
+function roleKey(a) {
+  const t = (a.role + " " + a.title).toLowerCase();
+  if (/financ|cfo/.test(t)) return "finance";
+  if (/research|analyst/.test(t)) return "research";
+  if (/market|cmo/.test(t)) return "marketing";
+  if (/writ|content|copy/.test(t)) return "writer";
+  return "generic";
+}
+async function step(run, text, ms = 650) { run.transcript.push(text); save(); renderSoon(); await sleep(ms); }
+async function runSimulated(a, run, w, tb) {
+  const reps = directReports(a.id);
+  const mine = tb.list_my_issues().issues.map(x => issueBy(x.id));
+  await step(run, `💬 [demo script] Woken (${w.reasons.map(r => r.reason).join(", ")}). ${mine.length} open issue(s).`);
+  for (const issue of mine) {
+    recordCost(a, run, 2500, 600);
+    const kids = S.issues.filter(c => c.parent_id === issue.id);
+    const r = tb.checkout_issue({ issue_id: issue.identifier });
+    await step(run, `🔧 checkout_issue(${issue.identifier}) → ${JSON.stringify(r)}`);
+    if (r.error) continue;
+    if (reps.length && !kids.length) {
+      tb.comment({ issue_id: issue.identifier, body: `Plan: splitting this into workstreams for ${reps.map(x => x.name).join(", ")}. I'll combine their work when they finish.` });
+      await step(run, `🔧 comment(${issue.identifier}, plan)`);
+      for (const rep of reps) {
+        const [title, desc] = ROLE_TASKS[roleKey(rep)] || [`${rep.title} workstream`, `Handle the ${rep.title} part of: ${issue.title}`];
+        const res = tb.create_issue({ title, description: desc + "\n\nSupports: " + issue.title, assignee_name: rep.name, parent_id: issue.identifier });
+        await step(run, `🔧 create_issue("${title}" → ${rep.name}) → ${res.issue || res.error}`);
+      }
+      if (!a.reports_to && !S.settings.demo_hire) {
+        S.settings.demo_hire = true;
+        const cmo = reps.find(x => roleKey(x) === "marketing");
+        tb.request_hire({ name: "Wren", title: "Content Writer", role: "writer", job_description: "Writes landing pages, social posts and email copy.", monthly_budget_usd: 1, reports_to_name: cmo?.name });
+        await step(run, "🔧 request_hire(Wren, Content Writer) → sent to the Board");
+      }
+    } else if (kids.length && kids.every(c => c.status === "done")) {
+      const body = `# ${issue.title}\n\n` + kids.map(c => `### From ${aname(c.assignee_id)} (${c.identifier})\n${c.work_product}`).join("\n\n") +
+        "\n\n## Decision\nLaunch the $19/month campus subscription box with ambassadors at 10 schools. Track weekly: subscribers, CAC, churn.";
+      const res = tb.update_issue({ issue_id: issue.identifier, status: "done", work_product: body });
+      await step(run, `🔧 update_issue(${issue.identifier}, done) → ${JSON.stringify(res)}`);
+    } else if (kids.length) {
+      await step(run, `💬 Waiting on ${kids.filter(c => c.status !== "done").map(c => c.identifier).join(", ")}. Ending heartbeat.`, 300);
+    } else {
+      await step(run, `💬 Working on ${issue.identifier}…`, 1100);
+      const wp = DELIVERABLES[roleKey(a)] || `## ${a.title}\nCompleted "${issue.title}". (Demo script: switch to Claude mode for real work.)`;
+      const res = tb.update_issue({ issue_id: issue.identifier, status: "done", work_product: wp });
+      await step(run, `🔧 update_issue(${issue.identifier}, done) → ${JSON.stringify(res)}`);
+    }
+  }
+}
+
+/* ---------------- heartbeat engine ---------------- */
+function useClaude() {
+  if (S.settings.mode === "demo") return false;
+  return !!(SAMPLE && SAMPLE_TOOLS);
+}
+async function executeWakeup(w) {
+  const a = agent(w.agent_id);
+  if (!a || a.status !== "active") { w.status = "skipped"; return; }
+  if (overBudget(a)) {
+    w.status = "skipped"; a.status = "paused"; a.pause_reason = "budget";
+    log("System", "agent.paused", `${a.name} hit the monthly budget hard stop`); save(); return;
+  }
+  const adapter = useClaude() ? "claude" : "demo";
+  const run = { id: nid("run"), agent_id: a.id, status: "running", adapter, started: now(), ended: null,
+    reasons: w.reasons.map(r => r.reason), transcript: [], tokens_in: 0, tokens_out: 0, cost_cents: 0 };
+  S.runs.unshift(run); S.runs.length = Math.min(S.runs.length, 120);
+  w.status = "running"; a.last_heartbeat = now();
+  log(a.name, "heartbeat.started", "Woken: " + run.reasons.join(", "));
+  save(); render();
+  const tb = makeToolbox(a, run);
+  try {
+    if (adapter === "claude") await runClaude(a, run, w, tb); else await runSimulated(a, run, w, tb);
+    run.status = "succeeded";
+  } catch (e) {
+    run.status = "failed";
+    const code = e && e.code;
+    run.transcript.push("❌ " + (code ? code + ": " + (e.message || "") : String(e && e.message || e)));
+    if (e && e.text) run.transcript.push("💬 " + e.text.slice(-600));
+    handleSampleError(code);
+  }
+  S.issues.forEach(i => { if (i.checked_out_by === run.id) i.checked_out_by = null; });
+  run.ended = now(); w.status = "done";
+  log(a.name, "heartbeat.finished", `${run.status} · ${money(run.cost_cents)} est.`);
+  save();
+}
+function handleSampleError(code) {
+  if (!code) return;
+  if (["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed","tools_unavailable"].includes(code)) {
+    SAMPLE_TOOLS = false;
+    notice = { kind: "warn", text: "Claude isn't available for this page, so agents switched to the demo script. You can still test the whole flow." };
+    autoBudget = 0;
+  } else if (code === "rate_limited") {
+    notice = { kind: "warn", text: "Claude says you've hit a usage limit. Wait a bit, then press Continue, or switch to the demo script." };
+    autoBudget = 0;
+  } else if (code === "cancelled") {
+    notice = { kind: "warn", text: "Stopped. Queued heartbeats are paused until you continue." };
+    autoBudget = 0;
+  } else if (code === "refused") {
+    notice = { kind: "bad", text: "Claude declined that heartbeat. Try rewording the issue." };
+  } else {
+    notice = { kind: "bad", text: "A heartbeat failed because of a connection problem. Press Continue to try the queue again." };
+    autoBudget = 0;
+  }
+}
+function nextWakeup() { return S.wakeups.find(w => w.status === "queued" && agent(w.agent_id)?.status === "active"); }
+function kick() { autoBudget = MAX_AUTO_HEARTBEATS; needContinue = false; pump(); }
+async function pump() {
+  if (busy) return; busy = true;
+  try {
+    while (!S.settings.kill) {
+      const w = nextWakeup(); if (!w) break;
+      if (autoBudget <= 0) { needContinue = true; break; }
+      autoBudget -= 1;
+      await executeWakeup(w);
+      render();
+    }
+  } finally { busy = false; render(); }
+}
+
+/* ---------------- Board actions ---------------- */
+const act = {
+  wake(id) { enqueue(id, "manual"); S.flags.woke = true; save(); kick(); },
+  pause(id) { const a = agent(id); a.status = "paused"; a.pause_reason = "board"; log("Board", "agent.paused", a.name); if (currentCtl && S.runs[0]?.agent_id === id) currentCtl.abort(); save(); render(); },
+  resume(id) { const a = agent(id); if (overBudget(a)) { notice = { kind: "warn", text: `Raise ${a.name}'s budget before resuming. They are over their limit.` }; render(); return; } a.status = "active"; a.pause_reason = null; log("Board", "agent.resumed", a.name); save(); kick(); },
+  terminate(id) { const a = agent(id); a.status = "terminated"; S.issues.forEach(i => { if (i.assignee_id === id && i.status !== "done") i.assignee_id = a.reports_to; }); log("Board", "agent.terminated", a.name); save(); render(); },
+  decide(apId, approve) {
+    const ap = S.approvals.find(x => x.id === apId); if (!ap || ap.status !== "pending") return;
+    ap.status = approve ? "approved" : "rejected"; ap.resolved = now();
+    const p = ap.payload;
+    if (approve) { const n = makeAgent(p.name, p.role, p.title, p.reports_to, p.job_description, p.monthly_budget_usd); S.agents.push(n); log("Board", "agent.hired", `${n.name} (${n.title}) via approval`); }
+    log("Board", "approval." + ap.status, "Hire " + p.name);
+    S.flags.decided = true;
+    enqueue(ap.requested_by, "approval_" + ap.status); save(); kick();
+  },
+  kill(on) { S.settings.kill = on; S.flags.killed = S.flags.killed || on; log("Board", "kill_switch", on ? "ON: all agents halted" : "OFF"); if (on && currentCtl) currentCtl.abort(); save(); if (!on) kick(); else render(); },
+  stop() { if (currentCtl) currentCtl.abort(); autoBudget = 0; },
+  reset() { try { localStorage.removeItem(STORE_KEY); } catch (e) {} seed(); openIssue = openAgent = null; notice = { kind: "good", text: "Fresh company loaded." }; render(); },
+};
+
+/* ---------------- rendering ---------------- */
+let renderQueued = false;
+function renderSoon() { if (renderQueued) return; renderQueued = true; requestAnimationFrame(() => { renderQueued = false; render(); }); }
+function typing() { const a = document.activeElement; return a && ["INPUT","TEXTAREA"].includes(a.tagName) && a.closest("#main,#drawer"); }
+function render() {
+  if (typing()) { setTimeout(renderSoon, 800); return; }
+  $("#co-name").textContent = S.company.name;
+  const pending = S.approvals.filter(a => a.status === "pending").length;
+  const open = S.issues.filter(i => i.status !== "done").length;
+  const items = [["g","Get started"],["start","Start here"],["g","Your company"],["dashboard","Dashboard"],["inbox","Inbox",pending,true],["issues","Issues",open],["org","Org chart"],["agents","Agents"],["goals","Goals"],["g","Records"],["costs","Costs"],["activity","Activity"],["sep"],["feedback","Give feedback"]];
+  if (IS_OWNER) items.push(["responses","Tester responses", feedbackRows ? feedbackRows.length : 0]);
+  items.push(["company","Company"]);
+  $("#nav").innerHTML = items.map(([k, l, n, hot]) => k === "sep" ? `<div class="sep"></div>` : k === "g" ? `<div class="group">${l}</div>` :
+    `<a href="#${k}" class="${view === k ? "on" : ""}">${l}${n ? `<span class="count ${hot ? "hot" : ""}">${n}</span>` : ""}</a>`).join("");
+  $("#kill").checked = !!S.settings.kill;
+  $("#mode").innerHTML = useClaude() ? `<span class="dot" style="background:var(--good)"></span>Agents think with Claude` : `<span class="dot" style="background:var(--warn)"></span>Agents follow the demo script`;
+  $("#main").innerHTML = (VIEWS[view] || VIEWS.start)();
+  renderDrawer();
+  wireRatings();
+}
+window.addEventListener("hashchange", () => { view = location.hash.slice(1) || "start"; openIssue = openAgent = null; render(); $("main").scrollTop = 0; });
+$("#kill").addEventListener("change", e => act.kill(e.target.checked));
+
+function md(src) {
+  const lines = esc(src).split("\n"); let out = "", list = false, table = false;
+  const inl = s => s.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+  for (const l of lines) {
+    if (/^\|/.test(l)) { if (/^\|[\s\-|:]+\|$/.test(l)) continue; if (!table) { out += "<table>"; table = true; } out += "<tr>" + l.split("|").slice(1, -1).map(c => "<td>" + inl(c.trim()) + "</td>").join("") + "</tr>"; continue; }
+    if (table) { out += "</table>"; table = false; }
+    if (/^\s*([-*]|\d+\.)\s+/.test(l)) { if (!list) { out += "<ul>"; list = true; } out += "<li>" + inl(l.replace(/^\s*([-*]|\d+\.)\s+/, "")) + "</li>"; continue; }
+    if (list) { out += "</ul>"; list = false; }
+    const h = l.match(/^(#{1,4})\s+(.*)/);
+    out += h ? `<h${h[1].length}>${inl(h[2])}</h${h[1].length}>` : l.trim() ? "<p>" + inl(l) + "</p>" : "";
+  }
+  return out + (list ? "</ul>" : "") + (table ? "</table>" : "");
+}
+function banners() {
+  let h = "";
+  if (notice) h += `<div class="banner ${notice.kind}"><span>${esc(notice.text)}</span><button data-act="dismiss">Dismiss</button></div>`;
+  if (S.settings.kill) h += `<div class="banner bad"><span>Kill switch is on. No heartbeats will run.</span><button data-act="killoff">Turn off</button></div>`;
+  const running = S.runs.find(r => r.status === "running");
+  const queued = S.wakeups.filter(w => w.status === "queued").length;
+  if (running) h += `<div class="banner"><span><span class="dot on"></span><b>${esc(aname(running.agent_id))}</b> is working${running.adapter === "claude" ? " with Claude" : ""}… ${queued ? `<span class="muted">${queued} more queued</span>` : ""}</span>${running.adapter === "claude" ? `<button data-act="stop">Stop</button>` : ""}</div>`;
+  else if (needContinue && queued) h += `<div class="banner warn"><span>${queued} heartbeat(s) waiting. Agents pause after ${MAX_AUTO_HEARTBEATS} runs so you stay in control.</span><button class="primary" data-act="continue">Continue</button></div>`;
+  return h;
+}
+function budgetBar(a) { const p = a.monthly_budget_cents ? Math.min(100, 100 * a.spent_cents / a.monthly_budget_cents) : 0; return `<div class="bar"><i class="${p >= 100 ? "over" : p >= 80 ? "warn" : ""}" style="width:${p}%"></i></div>`; }
+function issueTable(list) {
+  if (!list.length) return `<span class="muted">None yet.</span>`;
+  return `<div class="tbl"><table>${list.map(i => `<tr class="click" data-issue="${i.id}"><td style="width:72px" class="id">${i.identifier}</td><td>${esc(i.title)}${i.parent_id ? ` <span class="muted small">↳ ${esc(S.issues.find(p => p.id === i.parent_id)?.identifier || "")}</span>` : ""}${i.checked_out_by ? ' <span class="small" style="color:var(--warn)">● checked out</span>' : ""}</td><td style="width:110px">${pill(i.status)}</td><td style="width:120px">${i.assignee_id ? esc(aname(i.assignee_id)) : '<span class="muted">unassigned</span>'}</td><td style="width:74px" class="muted small">${ago(i.updated)}</td></tr>`).join("")}</table></div>`;
+}
+function feed(n) { return S.activity.slice(0, n).map(e => `<div><span class="t">${new Date(e.ts * 1000).toLocaleTimeString()}</span><b>${esc(e.actor)}</b> <span class="muted">${esc(e.action)}</span> ${esc(e.detail)}</div>`).join("") || `<span class="muted">No activity yet.</span>`; }
+function approvalCard(ap) {
+  const p = ap.payload;
+  return `<div class="card" style="border-color:var(--warn);margin-bottom:10px"><div class="row between" style="align-items:flex-start"><div style="min-width:0;flex:1"><span class="pill s-pending">hire request</span> <b>${esc(p.name)}</b>, ${esc(p.title)}<div class="muted small">Requested by ${esc(aname(ap.requested_by))} · would report to ${esc(aname(p.reports_to))} · budget $${esc(p.monthly_budget_usd)}/mo · ${ago(ap.created)}</div><div style="margin-top:6px">${esc(p.job_description)}</div></div><div class="row"><button class="ok" data-approve="${ap.id}">Approve</button><button class="danger" data-reject="${ap.id}">Reject</button></div></div></div>`;
+}
+function modeSwitch() {
+  const claudeOk = SAMPLE && SAMPLE_TOOLS;
+  return `<div class="row"><span class="small muted">Agents:</span><div class="seg"><button class="${useClaude() ? "on" : ""}" data-mode="auto" ${claudeOk ? "" : "disabled title='Claude is not available in this view'"}>Claude</button><button class="${useClaude() ? "" : "on"}" data-mode="demo">Demo script</button></div>
+  ${useClaude() ? `<div class="seg"><button class="${S.settings.tier === "quick" ? "on" : ""}" data-tier="quick">Fast</button><button class="${S.settings.tier === "default" ? "on" : ""}" data-tier="default">Thorough</button></div>` : ""}</div>`;
+}
+
+/* tester checklist, detected from what the tester has done */
+function checklist() {
+  const ceo = S.agents.find(a => !a.reports_to);
+  const rootDone = S.issues.some(i => !i.parent_id && i.status === "done" && S.issues.some(c => c.parent_id === i.id));
+  return [
+    { done: !!S.flags.woke, title: "Wake the CEO", body: `Open <a href="#agents">Agents</a> and press <b>Wake</b> next to Ava (or use the button below). This starts her first heartbeat.` },
+    { done: S.issues.some(i => i.parent_id), title: "Watch her delegate", body: `In <a href="#issues">Issues</a>, Ava splits her strategy into sub-issues for Riley, Marco and Fiona. Assigning work wakes each of them.` },
+    { done: rootDone, title: "Read the combined plan", body: `When all sub-issues are done, Ava is woken again and combines them. Open the top issue (BRI-1) to read the result.` },
+    { done: !!S.flags.decided, title: "Make a Board decision", body: `An agent may ask to hire someone. Approve or reject it in the <a href="#inbox">Inbox</a> and check the <a href="#org">Org chart</a>.` },
+    { done: S.issues.some(i => i.created_by === "board" && i.identifier !== S.company.prefix + "-1"), title: "Give the team your own task", body: `Create a new issue, for example "Plan a launch event on campus", assign it to Ava and see what the team does.` },
+    { done: !!S.flags.killed || S.agents.some(a => a.status === "paused"), title: "Test the guardrails", body: `Pause an agent, lower a budget in an agent's page, or flip the kill switch. Agents should stop.` },
+    { done: !!S.flags.feedback, title: "Send your feedback", body: `Tell us what worked and what didn't in <a href="#feedback">Give feedback</a>. It takes about 3 minutes.` },
+  ];
+}
+
+const GUIDE = [
+  ["dashboard", "Dashboard", "the view from the owner's office", "A quick summary of the whole company: how many agents are working, what's in progress, what's done, what's waiting on you and how much has been spent."],
+  ["inbox", "Inbox", "your desk's in-tray", "Things that need your decision. When an agent wants to hire someone, the request shows up here and you approve or reject it. Finished results also land here."],
+  ["issues", "Issues", "a to-do board of tickets", "Every task in the company. Each one has a single owner and a status: to do, in progress, done. Click any issue to read its details, the work it produced and its comment thread."],
+  ["org", "Org chart", "the company's family tree", "Who works here and who reports to whom. You (the Board) are at the top, then the CEO, then her team. Managers can only hand work to the people below them."],
+  ["agents", "Agents", "the staff directory", "Every AI employee with their job, status and budget. Click one to see everything they did, step by step, and to pause, resume or fire them."],
+  ["goals", "Goals", "the company's targets", "The big objectives, like \"1,000 customers in 90 days\". Each issue is linked to a goal, so agents know why the work matters."],
+  ["costs", "Costs", "the expense report", "Running an AI costs money, so each agent has a monthly spending limit. They get a warning at 80% and are stopped automatically at 100%."],
+  ["activity", "Activity", "a security camera log", "A record of everything that has happened, who did it and when. Useful to check what the agents actually did."],
+];
+const TERMS = [
+  ["Agent", "An AI employee with a name, a job and a manager."],
+  ["The Board", "You. The human owner who sets goals, approves hires and can stop anyone."],
+  ["Heartbeat", "One work session for an agent. Agents only work when something wakes them up: you press Wake, someone gives them a task, or their team finishes something."],
+  ["Delegate", "When a manager splits a task into smaller sub-issues and hands them to their team."],
+  ["Work product", "The finished result an agent attaches to an issue when it's done, such as a research report or a plan."],
+  ["Kill switch", "The emergency stop at the bottom of the menu. It halts every agent immediately."],
+];
+
+function hostBanner() {
+  if (IN_CLAUDE) return "";
+  return `<div class="banner"><span>This public copy runs the agents on the demo script. To watch agents think with real AI, open the <a href="${CLAUDE_URL}" target="_blank" rel="noopener">Claude version</a> (needs a free Claude account).</span></div>`;
+}
+function intro(k) {
+  const g = GUIDE.find(x => x[0] === k);
+  return `<div class="sub"><span class="like-tag">Like ${g[2]}</span> ${g[3]}${k === "dashboard" ? `<br><span class="small">Mission: ${esc(S.company.mission)}</span>` : ""}</div>`;
+}
+
+const VIEWS = {
+start() {
+  const steps = checklist(); const n = steps.filter(s => s.done).length;
+  const ceo = S.agents.find(a => !a.reports_to && a.status !== "terminated");
+  const live = id => S.runs.some(r => r.agent_id === id && r.status === "running");
+  const chip = a => `<span class="chip-agent ${live(a.id) ? "live" : ""}">${avatar(a)}${esc(a.name)}${live(a.id) ? ' <span class="dot on"></span>' : ""}</span>`;
+  const top = S.agents.filter(a => !a.reports_to && a.status !== "terminated");
+  const second = top.flatMap(t => directReports(t.id));
+  return `${banners()}${hostBanner()}
+  <section class="hero"><div class="hero-grid"><div>
+    <div class="eyebrow">Mini Paperclip · a TKS Build</div>
+    <h1>A company where every employee is an AI agent.</h1>
+    <p>A CEO agent splits the goal into tasks, hands them to research, marketing and finance agents, and combines their work. You are the Board: you approve hires, set budgets and can stop anyone.</p>
+    <div class="row">${ceo ? `<button class="primary big" data-wake="${ceo.id}" ${ceo.status !== "active" || busy ? "disabled" : ""}>${busy ? "Agents are working…" : "Wake " + esc(ceo.name) + ", the CEO"}</button>` : ""}${modeSwitch()}</div>
+  </div>
+  <div class="mini-org" aria-hidden="true">
+    <div class="lvl"><span class="chip-agent board">You · the Board</span></div>
+    <div class="lvl">${top.map(chip).join("")}</div>
+    <div class="lvl">${second.map(chip).join("")}</div>
+  </div></div></section>
+  <div class="two">
+    <div class="card"><div class="row between"><h3>Your test plan</h3><span class="small muted">${n} of ${steps.length} done · about 10 minutes</span></div>
+      <div class="progress"><i style="width:${100 * n / steps.length}%"></i></div>
+      <div class="steps">${steps.map((s, k) => `<div class="step"><div class="check ${s.done ? "on" : ""}" aria-label="${s.done ? "done" : "not done"}">${s.done ? "✓" : k + 1}</div><div><b>${s.title}</b><div class="small muted">${s.body}</div></div></div>`).join("")}</div>
+    </div>
+    <div class="card"><h3>How agents think</h3>
+      <p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Claude:</b> each heartbeat is a real Claude call on your own Claude account. Claude asks your permission the first time.</p>
+      <p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Demo script:</b> a fixed script. Instant, free and the same every time.</p>
+      <p class="small muted" style="margin:8px 0 0">Brightside Snacks is a made-up example company. Rename it on the <a href="#company">Company</a> page to try your own business.</p>
+    </div>
+  </div>
+  <h2>What each page is for</h2>
+  <div class="sub" style="margin-bottom:12px">Think of this as a normal office. The agents are the employees and you are the owner. Each page in the menu is one part of that office.</div>
+  <div class="guide">${GUIDE.map(([k, name, like, what]) => `<a class="card guide-item" href="#${k}"><b>${name}</b><span class="small like">Like ${like}</span><span class="small muted">${what}</span></a>`).join("")}</div>
+  <h2>Words you'll see</h2>
+  <div class="card"><dl class="terms">${TERMS.map(([t, d]) => `<dt>${t}</dt><dd>${d}</dd>`).join("")}</dl></div>`;
+},
+dashboard() {
+  const spent = S.agents.reduce((s, a) => s + a.spent_cents, 0);
+  const pending = S.approvals.filter(a => a.status === "pending");
+  const queued = S.wakeups.filter(w => w.status === "queued");
+  const running = S.runs.filter(r => r.status === "running");
+  return `${banners()}<div class="eyebrow">Overview</div><h1>Dashboard</h1>${intro("dashboard")}
+  <div class="grid">
+    <div class="card stat"><b>${S.agents.filter(a => a.status === "active").length}</b><span>active agents</span></div>
+    <div class="card stat"><b>${S.issues.filter(i => i.status === "in_progress").length}</b><span>issues in progress</span></div>
+    <div class="card stat"><b>${S.issues.filter(i => i.status === "done").length}<span class="muted" style="font-size:16px"> / ${S.issues.length}</span></b><span>issues done</span></div>
+    <div class="card stat ${pending.length ? "hot" : ""}"><b>${pending.length}</b><span>waiting on you</span></div>
+    <div class="card stat"><b>${money(spent)}</b><span>estimated spend this month</span></div>
+  </div>
+  <div class="two" style="margin-top:16px">
+    <div>
+      <h2 style="margin-top:0">Top-level work</h2><div class="card">${issueTable(S.issues.filter(i => !i.parent_id))}</div>
+      ${pending.length ? `<h2>Needs your decision</h2>${pending.map(approvalCard).join("")}` : ""}
+    </div>
+    <div>
+      <h2 style="margin-top:0">Heartbeats</h2>
+      <div class="card">${running.length || queued.length ? [...running.map(r => `<div><span class="dot on"></span><b>${esc(aname(r.agent_id))}</b> is working <span class="muted small">(${esc(r.reasons.join(", "))})</span><div class="small muted" style="margin:4px 0 0 14px">${esc(r.transcript.at(-1) || (liveText ? "💬 " + liveText.slice(-160) : "Thinking…"))}</div></div>`), ...queued.map(w => `<div class="muted small" style="margin-top:8px"><span class="dot"></span>${esc(aname(w.agent_id))} queued: ${esc(w.reasons.map(r => r.reason).join(", "))}</div>`)].join("") : `<span class="muted small">All agents are idle. Assign an issue or wake an agent to start a heartbeat.</span>`}</div>
+      <h2>Recent activity</h2><div class="card feed">${feed(8)}</div>
+    </div>
+  </div>`;
+},
+inbox() {
+  const pend = S.approvals.filter(a => a.status === "pending"), done = S.approvals.filter(a => a.status !== "pending");
+  const results = S.issues.filter(i => i.status === "blocked" || (i.status === "done" && !i.parent_id));
+  return `${banners()}<div class="eyebrow">For the Board</div><h1>Inbox</h1>${intro("inbox")}
+  ${pend.length ? pend.map(approvalCard).join("") : `<div class="card muted">No approvals waiting.</div>`}
+  ${results.length ? `<h2>Results and blockers</h2><div class="card">${issueTable(results)}</div>` : ""}
+  <h2>Decided</h2><div class="card">${done.length ? `<div class="tbl"><table>${done.map(a => `<tr><td style="width:110px">${pill(a.status)}</td><td>Hire <b>${esc(a.payload.name)}</b>, ${esc(a.payload.title)}</td><td class="muted small">asked by ${esc(aname(a.requested_by))}</td><td class="muted small">${ago(a.resolved)}</td></tr>`).join("")}</table></div>` : `<span class="muted">Nothing decided yet.</span>`}</div>`;
+},
+issues() {
+  const cols = [["To do", ["backlog","todo"]], ["In progress", ["in_progress"]], ["Review / blocked", ["in_review","blocked"]], ["Done", ["done"]]];
+  const ticket = i => {
+    const a = agent(i.assignee_id), p = S.issues.find(x => x.id === i.parent_id);
+    return `<button class="ticket ${i.checked_out_by ? "live" : ""}" data-issue="${i.id}"><div class="row between"><span class="id">${i.identifier}</span>${i.checked_out_by ? '<span class="dot on" title="being worked on"></span>' : ["in_review","blocked"].includes(i.status) ? pill(i.status) : ""}</div>
+      <div class="t-title">${esc(i.title)}</div>
+      <div class="t-meta"><span>${p ? "↳ " + esc(p.identifier) : "top-level"}</span><span class="row" style="gap:6px">${a ? `<span class="avatar" style="width:22px;height:22px;font-size:10px;background:${color(a.id)}">${esc(a.name[0])}</span>${esc(a.name)}` : "unassigned"}</span></div></button>`;
+  };
+  return `${banners()}<div class="head"><div><div class="eyebrow">Work</div><h1>Issues</h1></div><button class="primary" data-act="newissue">New issue</button></div>${intro("issues")}
+  <div class="board">${cols.map(([name, sts]) => { const l = S.issues.filter(i => sts.includes(i.status)).sort((a, b) => b.updated - a.updated); return `<div class="col"><div class="col-head"><span>${name}</span><span class="count" style="background:var(--panel);color:var(--muted);border:1px solid var(--line)">${l.length}</span></div>${l.map(ticket).join("") || `<div class="empty">Nothing here.</div>`}</div>`; }).join("")}</div>`;
+},
+goals() {
+  const tree = (pid, d) => S.goals.filter(g => (g.parent_id || null) === pid).map(g => {
+    const iss = S.issues.filter(i => i.goal_id === g.id);
+    return `<div class="card" style="margin:10px 0 10px ${d * 26}px"><div class="row between"><div style="min-width:0"><div class="eyebrow" style="margin-bottom:4px">${d ? "Sub-goal" : "Company goal"}</div><b style="font:650 16px var(--font-display)">${esc(g.title)}</b><div class="muted small">${esc(g.description)}</div></div><span class="muted small">${iss.length} linked issue(s)</span></div>${iss.length ? `<div style="margin-top:10px">${issueTable(iss)}</div>` : ""}</div>` + tree(g.id, d + 1); }).join("");
+  return `${banners()}<div class="head"><div><div class="eyebrow">Why</div><h1>Goals</h1></div><button class="primary" data-act="newgoal">New goal</button></div>${intro("goals")}${tree(null, 0) || `<div class="card muted">No goals yet.</div>`}`;
+},
+org() {
+  const live = id => S.runs.some(r => r.agent_id === id && r.status === "running");
+  const node = a => `<li><button class="node ${live(a.id) ? "live" : ""}" style="--c:${color(a.id)}" data-agent="${a.id}">${avatar(a)}<b>${esc(a.name)}</b><span class="muted small">${esc(a.title)}</span><span style="margin:4px 0">${live(a.id) ? '<span class="pill s-running">working</span>' : pill(a.status)}</span><span style="width:120px">${budgetBar(a)}</span></button>${kids(a.id)}</li>`;
+  const kids = id => { const k = S.agents.filter(a => (a.reports_to || null) === id && a.status !== "terminated"); return k.length ? `<ul>${k.map(node).join("")}</ul>` : ""; };
+  return `${banners()}<div class="head"><div><div class="eyebrow">People</div><h1>Org chart</h1></div><button class="primary" data-act="hire">Hire agent</button></div>${intro("org")}
+  <div class="org"><ul><li><div class="node board"><b>The Board</b><span class="muted small">You</span></div>${kids(null)}</li></ul></div>`;
+},
+agents() {
+  return `${banners()}<div class="head"><div><div class="eyebrow">People</div><h1>Agents</h1></div><button class="primary" data-act="hire">Hire agent</button></div>${intro("agents")}
+  <div class="badges">${S.agents.map(a => { const live = S.runs.some(r => r.agent_id === a.id && r.status === "running");
+    return `<div class="badge" role="button" tabindex="0" data-agent="${a.id}"><div class="strip" style="background:${color(a.id)}"></div><div class="body">
+      <div class="who">${avatar(a)}<div style="min-width:0"><b>${esc(a.name)}</b><span class="small muted">${esc(a.title)}</span></div></div>
+      <div class="job">${esc(a.job_description)}</div>
+      <div class="row between"><span>${live ? '<span class="pill s-running">working</span>' : pill(a.status)}${a.pause_reason === "budget" ? ' <span class="small" style="color:var(--bad)">budget</span>' : ""}</span><span class="small muted">reports to ${esc(aname(a.reports_to))}</span></div>
+      <div><div class="row between small muted" style="margin-bottom:4px"><span>Budget</span><span style="font-variant-numeric:tabular-nums">${money(a.spent_cents)} / ${money(a.monthly_budget_cents)}</span></div>${budgetBar(a)}</div>
+      <div class="row between"><span class="small muted">${a.last_heartbeat ? "last worked " + ago(a.last_heartbeat) : "hasn't worked yet"}</span><button data-wake="${a.id}" ${a.status !== "active" ? "disabled" : ""}>Wake</button></div>
+    </div></div>`; }).join("")}</div>`;
+},
+costs() {
+  const total = S.agents.reduce((s, a) => s + a.spent_cents, 0);
+  const budget = S.agents.filter(a => a.status !== "terminated").reduce((s, a) => s + a.monthly_budget_cents, 0);
+  const tin = S.runs.reduce((s, r) => s + r.tokens_in, 0), tout = S.runs.reduce((s, r) => s + r.tokens_out, 0);
+  return `${banners()}<div class="eyebrow">Records</div><h1>Costs</h1>${intro("costs")}
+  <div class="grid"><div class="card stat"><b>${money(total)}</b><span>estimated spend this month</span></div><div class="card stat"><b>${money(budget)}</b><span>total monthly budget</span></div><div class="card stat"><b>${(tin / 1000).toFixed(1)}k / ${(tout / 1000).toFixed(1)}k</b><span>tokens in / out (est.)</span></div><div class="card stat"><b>${S.runs.length}</b><span>heartbeat runs</span></div></div>
+  <h2>By agent</h2><div class="card"><div class="tbl"><table><tr><th>Agent</th><th>Runs</th><th>Spent</th><th style="width:40%">Budget used</th></tr>
+  ${S.agents.map(a => { const pct = a.monthly_budget_cents ? 100 * a.spent_cents / a.monthly_budget_cents : 0; return `<tr><td>${avatar(a)} ${esc(a.name)}</td><td>${S.runs.filter(r => r.agent_id === a.id).length}</td><td style="font-variant-numeric:tabular-nums">${money(a.spent_cents)}</td><td><div class="row"><div style="flex:1">${budgetBar(a)}</div><span class="small muted">${pct.toFixed(0)}%</span></div></td></tr>`; }).join("")}</table></div></div>`;
+},
+activity() { return `${banners()}<div class="eyebrow">Records</div><h1>Activity</h1>${intro("activity")}<div class="card feed">${feed(400)}</div>`; },
+company() {
+  return `${banners()}<div class="eyebrow">Settings</div><h1>Company</h1><div class="sub">Your sandbox company's profile. Changes only affect your copy.</div>
+  <div class="card"><label for="cn">Company name</label><input id="cn" value="${esc(S.company.name)}"><label for="cm">Mission</label><textarea id="cm">${esc(S.company.mission)}</textarea><div style="margin-top:12px"><button class="primary" data-act="savecompany">Save</button></div></div>
+  <h2>Agent thinking</h2><div class="card">${modeSwitch()}<div class="small muted" style="margin-top:8px">${SAMPLE && SAMPLE_TOOLS ? "Claude is available in this view." : "Claude isn't available in this view, so agents use the demo script."}</div></div>
+  <h2>Start over</h2><div class="card"><div class="small muted" style="margin-bottom:10px">Erases your sandbox and reloads the Brightside Snacks template. Your submitted feedback is kept.</div><button class="danger" data-confirm="reset">Reset my sandbox</button></div>`;
+},
+feedback() {
+  const f = S.feedbackDraft || {};
+  const rate = (key, label) => `<label>${label}</label><div class="rating" data-rate="${key}">${[1,2,3,4,5].map(n => `<button type="button" class="${f[key] === n ? "on" : ""}" data-n="${n}">${n}</button>`).join("")}</div>`;
+  const where = DB && MY_ID ? "" : FEEDBACK_FORM_URL ? `<div class="banner good"><span>Please share your feedback in our short form.</span><a href="${FEEDBACK_FORM_URL}" target="_blank" rel="noopener"><button class="primary" type="button">Open the feedback form</button></a></div>` : `<div class="banner warn"><span>Your answers can't be saved from this page. When you submit, copy them and send them to the person who shared this page.</span></div>`;
+  return `${banners()}<div class="eyebrow">Testers</div><h1>Give feedback</h1><div class="sub">Thanks for testing. Be blunt: what's confusing or broken is the most useful thing you can tell us. Only the project owner can read responses.</div>${where}
+  <form class="card" id="fb">
+    <div class="row" style="align-items:flex-start"><div style="flex:1;min-width:200px"><label for="f_name">Your name</label><input id="f_name" value="${esc(f.name || "")}"></div><div style="flex:1;min-width:200px"><label for="f_role">Your role or field</label><input id="f_role" placeholder="e.g. Product manager, startup founder" value="${esc(f.role || "")}"></div></div>
+    ${rate("clarity", "How easy was it to understand what's happening? (1 = lost, 5 = very clear)")}
+    ${rate("useful", "How useful could a system like this be for a real business? (1 = not at all, 5 = very)")}
+    ${rate("trust", "How much would you trust AI agents with these guardrails? (1 = not at all, 5 = fully)")}
+    <label for="f_good">What worked well?</label><textarea id="f_good">${esc(f.good || "")}</textarea>
+    <label for="f_bad">What was confusing, broken or missing?</label><textarea id="f_bad">${esc(f.bad || "")}</textarea>
+    <label for="f_next">If you could add one thing, what would it be?</label><textarea id="f_next">${esc(f.next || "")}</textarea>
+    <div class="row" style="margin-top:14px"><button class="primary" type="submit">${S.flags.feedback ? "Update my feedback" : "Submit feedback"}</button><span class="small muted" id="fb_status">${S.flags.feedback ? "Submitted. You can update it any time." : ""}</span></div>
+  </form><div id="fb_copy"></div>`;
+},
+responses() {
+  if (!IS_OWNER) return `<h1>Tester responses</h1><div class="card muted">Only the project owner can see responses.</div>`;
+  if (feedbackErr) return `<h1>Tester responses</h1><div class="card muted">${esc(feedbackErr)}</div>`;
+  if (!feedbackRows) return `<h1>Tester responses</h1><div class="card muted">Loading responses…</div>`;
+  const avg = k => { const v = feedbackRows.map(r => Number(r[k])).filter(Boolean); return v.length ? (v.reduce((a, b) => a + b, 0) / v.length).toFixed(1) : "–"; };
+  return `<h1>Tester responses</h1><div class="sub">Feedback from people you shared this page with. Each tester has one response, which they can update.</div>
+  <div class="grid"><div class="card stat"><b>${feedbackRows.length}</b><span>responses</span></div><div class="card stat"><b>${avg("clarity")}</b><span>clarity (avg of 5)</span></div><div class="card stat"><b>${avg("useful")}</b><span>usefulness (avg of 5)</span></div><div class="card stat"><b>${avg("trust")}</b><span>trust (avg of 5)</span></div></div>
+  ${feedbackRows.length ? feedbackRows.map(r => `<div class="card" style="margin-top:12px"><div class="row between"><div><b>${esc(r.name || "Anonymous")}</b> <span class="muted small">${esc(r.role || "")}</span></div><span class="small muted">${r.ts ? ago(r.ts) : ""} · ${esc(r.progress || "")} steps · agents: ${esc(r.mode || "?")}</span></div>
+    <div class="small muted" style="margin:6px 0">Clarity ${esc(r.clarity || "–")} · Useful ${esc(r.useful || "–")} · Trust ${esc(r.trust || "–")}</div>
+    ${r.good ? `<div><b class="small">Worked well</b><div style="white-space:pre-wrap">${esc(r.good)}</div></div>` : ""}
+    ${r.bad ? `<div style="margin-top:6px"><b class="small">Confusing or broken</b><div style="white-space:pre-wrap">${esc(r.bad)}</div></div>` : ""}
+    ${r.next ? `<div style="margin-top:6px"><b class="small">Would add</b><div style="white-space:pre-wrap">${esc(r.next)}</div></div>` : ""}</div>`).join("") : `<div class="card muted" style="margin-top:12px">No responses yet. Share this page with your testers and ask them to finish the test plan.</div>`}`;
+},
+};
+
+/* drawers */
+function renderDrawer() {
+  const d = $("#drawer");
+  if (openIssue) d.innerHTML = `<div class="scrim" data-act="close"></div>` + issueDrawer(S.issues.find(i => i.id === openIssue));
+  else if (openAgent) d.innerHTML = `<div class="scrim" data-act="close"></div>` + agentDrawer(agent(openAgent));
+  else d.innerHTML = "";
+}
+function issueDrawer(i) {
+  if (!i) return "";
+  const kids = S.issues.filter(c => c.parent_id === i.id), parent = S.issues.find(p => p.id === i.parent_id), gid = issueGoal(i);
+  return `<div class="drawer" role="dialog" aria-label="Issue ${i.identifier}"><div class="row between"><span class="id">${i.identifier}</span><button data-act="close">Close</button></div>
+  ${gid ? `<div class="crumbs">Goal: ${goalChain(gid).map(g => esc(g.title)).join(" › ")}</div>` : ""}
+  <h1>${esc(i.title)}</h1>
+  <div class="row" style="margin:10px 0">
+    <select id="i_status" style="width:auto">${["backlog","todo","in_progress","in_review","blocked","done"].map(s => `<option ${s === i.status ? "selected" : ""} value="${s}">${s.replace("_", " ")}</option>`).join("")}</select>
+    <select id="i_assignee" style="width:auto"><option value="">Unassigned</option>${S.agents.filter(a => a.status !== "terminated").map(a => `<option value="${a.id}" ${a.id === i.assignee_id ? "selected" : ""}>${esc(a.name)}, ${esc(a.title)}</option>`).join("")}</select>
+    ${i.checked_out_by ? '<span class="small" style="color:var(--warn)">● checked out by a running heartbeat</span>' : ""}
+  </div>
+  <div class="muted small">Created by ${esc(aname(i.created_by))} · ${ago(i.created)}${parent ? ` · parent <a data-issue="${parent.id}">${parent.identifier}</a>` : ""}</div>
+  <p style="white-space:pre-wrap">${esc(i.description)}</p>
+  ${kids.length ? `<h2>Sub-issues</h2><div class="card">${issueTable(kids)}</div>` : ""}
+  ${i.work_product ? `<h2>Work product</h2><div class="md">${md(i.work_product)}</div>` : ""}
+  <h2>Thread</h2>
+  ${i.comments.map(c => `<div class="comment"><b>${esc(aname(c.author_id))}</b> <span class="muted small">${ago(c.ts)}</span><div style="white-space:pre-wrap">${esc(c.body)}</div></div>`).join("") || `<div class="muted small">No comments yet.</div>`}
+  <label for="cbody">Comment as the Board (this wakes the assignee)</label><textarea id="cbody"></textarea>
+  <div style="margin-top:8px"><button class="primary" data-act="comment">Comment</button></div></div>`;
+}
+function agentDrawer(a) {
+  if (!a) return "";
+  const runs = S.runs.filter(r => r.agent_id === a.id), mine = S.issues.filter(i => i.assignee_id === a.id);
+  return `<div class="drawer" role="dialog" aria-label="${esc(a.name)}"><div class="row between"><div class="row">${avatar(a)}<div><h1 style="margin:0">${esc(a.name)}</h1><div class="muted small">${esc(a.title)} · reports to ${esc(aname(a.reports_to))}</div></div></div><button data-act="close">Close</button></div>
+  <div class="row" style="margin:14px 0">${pill(a.status)}${a.pause_reason ? `<span class="small muted">paused by ${a.pause_reason === "budget" ? "budget limit" : "the Board"}</span>` : ""}
+    <button data-wake="${a.id}" ${a.status !== "active" ? "disabled" : ""}>Wake now</button>
+    ${a.status === "active" ? `<button data-pause="${a.id}">Pause</button>` : a.status === "paused" ? `<button class="ok" data-resume="${a.id}">Resume</button>` : ""}
+    ${a.status !== "terminated" ? `<button class="danger" data-confirm="terminate:${a.id}">Terminate</button>` : ""}</div>
+  <div class="card"><label for="a_job">Job description</label><textarea id="a_job">${esc(a.job_description)}</textarea>
+  <div class="row" style="align-items:flex-end"><div style="flex:1;min-width:150px"><label for="a_budget">Monthly budget (USD)</label><input id="a_budget" type="number" step="0.01" min="0" value="${a.monthly_budget_cents / 100}"></div>
+  <div style="flex:1;min-width:150px"><label for="a_rep">Reports to</label><select id="a_rep"><option value="">The Board</option>${S.agents.filter(x => x.id !== a.id && x.status !== "terminated").map(x => `<option value="${x.id}" ${x.id === a.reports_to ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></div></div>
+  <div class="row" style="margin-top:12px"><button class="primary" data-save-agent="${a.id}">Save</button><span class="small muted">Spent ${money(a.spent_cents)} of ${money(a.monthly_budget_cents)} this month</span></div>
+  <div style="margin-top:8px">${budgetBar(a)}</div></div>
+  <h2>Assigned issues</h2><div class="card">${issueTable(mine)}</div>
+  <h2>Heartbeat runs</h2>
+  ${runs.map(r => `<div class="card" style="margin-bottom:10px"><div class="row between"><div>${pill(r.status)} <span class="small muted">${r.adapter === "claude" ? "Claude" : "demo script"} · ${esc(r.reasons.join(", "))} · ${ago(r.started)}</span></div><span class="small muted">${money(r.cost_cents)} est.</span></div>
+    <div class="transcript" style="margin-top:8px">${r.transcript.map(t => `<div>${esc(t)}</div>`).join("") || (r.status === "running" ? `<div>${esc(liveText ? "💬 " + liveText.slice(-400) : "Thinking…")}</div>` : "…")}</div></div>`).join("") || `<div class="muted small">No heartbeats yet.</div>`}</div>`;
+}
+
+/* modals */
+function modal(html) { $("#modal").innerHTML = `<div class="modal-bg" data-act="closemodal"><div class="modal" role="dialog">${html}</div></div>`; setTimeout(() => $("#modal input")?.focus(), 30); }
+function closeModal() { $("#modal").innerHTML = ""; }
+const agentOpts = (sel, none) => `<option value="">${none}</option>` + S.agents.filter(a => a.status !== "terminated").map(a => `<option value="${a.id}" ${a.id === sel ? "selected" : ""}>${esc(a.name)}, ${esc(a.title)}</option>`).join("");
+function newIssueModal() {
+  const ceo = S.agents.find(a => !a.reports_to && a.status !== "terminated");
+  modal(`<h1>New issue</h1><label for="n_t">Title</label><input id="n_t" placeholder="e.g. Plan a launch event on campus"><label for="n_d">Description</label><textarea id="n_d"></textarea>
+  <label for="n_a">Assign to (assigning wakes them)</label><select id="n_a">${agentOpts(ceo?.id, "Unassigned")}</select>
+  <label for="n_g">Goal</label><select id="n_g"><option value="">None</option>${S.goals.map(g => `<option value="${g.id}">${esc(g.title)}</option>`).join("")}</select>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button data-act="closemodal-btn">Cancel</button><button class="primary" data-act="createissue">Create</button></div>`);
+}
+function goalModal() {
+  modal(`<h1>New goal</h1><label for="g_t">Title</label><input id="g_t"><label for="g_d">Description</label><textarea id="g_d"></textarea>
+  <label for="g_p">Parent goal</label><select id="g_p"><option value="">None (company level)</option>${S.goals.map(g => `<option value="${g.id}">${esc(g.title)}</option>`).join("")}</select>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button data-act="closemodal-btn">Cancel</button><button class="primary" data-act="creategoal">Create</button></div>`);
+}
+function hireModal() {
+  const ceo = S.agents.find(a => !a.reports_to && a.status !== "terminated");
+  modal(`<h1>Hire an agent</h1><div class="muted small">As the Board you can hire directly. Agents have to ask you first.</div>
+  <div class="row"><div style="flex:1;min-width:140px"><label for="h_n">Name</label><input id="h_n"></div><div style="flex:1;min-width:140px"><label for="h_t">Title</label><input id="h_t" placeholder="e.g. Sales Lead"></div></div>
+  <label for="h_j">Job description</label><textarea id="h_j"></textarea>
+  <div class="row"><div style="flex:1;min-width:140px"><label for="h_m">Reports to</label><select id="h_m">${agentOpts(ceo?.id, "The Board")}</select></div><div style="flex:1;min-width:140px"><label for="h_b">Monthly budget (USD)</label><input id="h_b" type="number" step="0.1" value="1"></div></div>
+  <div class="row" style="margin-top:16px;justify-content:flex-end"><button data-act="closemodal-btn">Cancel</button><button class="primary" data-act="createagent">Hire</button></div>`);
+}
+
+/* ---------------- events ---------------- */
+let armed = null;
+document.addEventListener("click", e => {
+  const t = e.target.closest("[data-act],[data-issue],[data-agent],[data-wake],[data-pause],[data-resume],[data-approve],[data-reject],[data-confirm],[data-save-agent],[data-mode],[data-tier],[data-n]");
+  if (!t) return;
+  const d = t.dataset;
+  if (d.n && t.closest("[data-rate]")) { const k = t.closest("[data-rate]").dataset.rate; S.feedbackDraft = Object.assign(S.feedbackDraft || {}, readFb(), { [k]: Number(d.n) }); save(); render(); return; }
+  if (d.issue) { if (["TR","A","BUTTON"].includes(t.tagName)) { openIssue = d.issue; openAgent = null; renderDrawer(); } return; }
+  if (d.agent) { openAgent = d.agent; openIssue = null; renderDrawer(); return; }
+  if (d.wake) { act.wake(d.wake); return; }
+  if (d.pause) { act.pause(d.pause); return; }
+  if (d.resume) { act.resume(d.resume); return; }
+  if (d.approve) { act.decide(d.approve, true); return; }
+  if (d.reject) { act.decide(d.reject, false); return; }
+  if (d.mode) { S.settings.mode = d.mode; save(); render(); return; }
+  if (d.tier) { S.settings.tier = d.tier; save(); render(); return; }
+  if (d.saveAgent) {
+    const a = agent(d.saveAgent);
+    a.job_description = $("#a_job").value;
+    a.monthly_budget_cents = Math.max(0, Math.round(Number($("#a_budget").value || 0) * 100));
+    a.reports_to = $("#a_rep").value || null;
+    log("Board", "agent.updated", a.name); S.flags.budget = true;
+    notice = { kind: "good", text: `Saved ${a.name}.` }; save(); render(); return;
+  }
+  if (d.confirm) {
+    if (armed !== d.confirm) { armed = d.confirm; t.classList.add("armed"); t.textContent = "Click again to confirm"; setTimeout(() => { if (armed === d.confirm) { armed = null; render(); } }, 4000); return; }
+    armed = null;
+    if (d.confirm === "reset") act.reset();
+    else if (d.confirm.startsWith("terminate:")) act.terminate(d.confirm.split(":")[1]);
+    return;
+  }
+  switch (d.act) {
+    case "close": openIssue = openAgent = null; renderDrawer(); break;
+    case "closemodal": if (e.target === t) closeModal(); break;
+    case "closemodal-btn": closeModal(); break;
+    case "dismiss": notice = null; render(); break;
+    case "killoff": act.kill(false); break;
+    case "stop": act.stop(); break;
+    case "continue": notice = null; kick(); break;
+    case "newissue": newIssueModal(); break;
+    case "newgoal": goalModal(); break;
+    case "hire": hireModal(); break;
+    case "createissue": {
+      const title = $("#n_t").value.trim(); if (!title) { $("#n_t").focus(); return; }
+      const as = $("#n_a").value || null;
+      newIssue(title, $("#n_d").value, { assignee: as, goal: $("#n_g").value || null, by: "board" });
+      closeModal(); save(); kick(); break; }
+    case "creategoal": {
+      const title = $("#g_t").value.trim(); if (!title) { $("#g_t").focus(); return; }
+      S.goals.push({ id: nid("goal"), title, description: $("#g_d").value, parent_id: $("#g_p").value || null, created: now() });
+      log("Board", "goal.created", title); closeModal(); save(); render(); break; }
+    case "createagent": {
+      const n = $("#h_n").value.trim(), ti = $("#h_t").value.trim(); if (!n || !ti) { (n ? $("#h_t") : $("#h_n")).focus(); return; }
+      const a = makeAgent(n, ti.toLowerCase(), ti, $("#h_m").value || null, $("#h_j").value, Number($("#h_b").value) || 1);
+      S.agents.push(a); log("Board", "agent.hired", `${a.name} (${a.title})`); closeModal(); save(); render(); break; }
+    case "comment": {
+      const body = $("#cbody").value.trim(); if (!body) return;
+      const i = S.issues.find(x => x.id === openIssue); $("#cbody").value = ""; $("#cbody").blur();
+      addComment(i, "board", body); save(); kick(); break; }
+    case "savecompany": S.company.name = $("#cn").value.trim() || S.company.name; S.company.mission = $("#cm").value.trim() || S.company.mission; log("Board", "company.updated", "Profile updated"); $("#cn").blur(); $("#cm").blur(); save(); render(); break;
+  }
+});
+document.addEventListener("change", e => {
+  const i = S.issues.find(x => x.id === openIssue);
+  if (e.target.id === "i_status" && i) { setStatus(i, e.target.value, "board"); save(); e.target.blur(); kick(); }
+  if (e.target.id === "i_assignee" && i) {
+    i.assignee_id = e.target.value || null; log("Board", "issue.reassigned", `${i.identifier} → ${aname(i.assignee_id)}`);
+    if (i.assignee_id) { if (i.status === "backlog") i.status = "todo"; enqueue(i.assignee_id, "assigned", i.id); }
+    save(); e.target.blur(); kick();
+  }
+});
+document.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.classList?.contains("badge")) { e.preventDefault(); e.target.click(); return; } if (e.key === "Escape") { if ($("#modal").innerHTML) closeModal(); else if (openIssue || openAgent) { openIssue = openAgent = null; renderDrawer(); } } });
+
+/* ---------------- feedback ---------------- */
+function readFb() {
+  const g = id => $("#" + id)?.value ?? "";
+  return { name: g("f_name"), role: g("f_role"), good: g("f_good"), bad: g("f_bad"), next: g("f_next") };
+}
+function wireRatings() {
+  const form = $("#fb"); if (!form) return;
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const draft = Object.assign(S.feedbackDraft || {}, readFb());
+    S.feedbackDraft = draft; save();
+    const steps = checklist();
+    const row = { name: draft.name.slice(0, 120), role: draft.role.slice(0, 160), clarity: draft.clarity || null, useful: draft.useful || null, trust: draft.trust || null,
+      good: draft.good.slice(0, 4000), bad: draft.bad.slice(0, 4000), next: draft.next.slice(0, 2000),
+      progress: steps.filter(s => s.done).length + "/" + steps.length, mode: useClaude() ? "claude" : "demo", ts: now() };
+    const status = $("#fb_status");
+    if (DB && MY_ID) {
+      status.textContent = "Saving…";
+      try { await DB.doc("feedback/" + MY_ID).set(row); S.flags.feedback = true; save(); notice = { kind: "good", text: "Thanks! Your feedback was saved." }; render(); return; }
+      catch (err) { status.textContent = ""; }
+    }
+    // fallback: show copyable text
+    const text = `Mini Paperclip feedback\nName: ${row.name}\nRole: ${row.role}\nClarity: ${row.clarity}/5 · Useful: ${row.useful}/5 · Trust: ${row.trust}/5\nSteps done: ${row.progress} · Agents: ${row.mode}\n\nWorked well:\n${row.good}\n\nConfusing or broken:\n${row.bad}\n\nWould add:\n${row.next}`;
+    S.flags.feedback = true; save();
+    $("#fb_copy").innerHTML = `<div class="card" style="margin-top:12px"><b>Your feedback couldn't be saved here.</b> Copy it and send it to the person who shared this page.<textarea id="fb_text" readonly style="margin-top:8px;min-height:180px"></textarea><div style="margin-top:8px"><button id="fb_copybtn">Copy</button></div></div>`;
+    $("#fb_text").value = text;
+    $("#fb_copybtn").onclick = async () => { try { await navigator.clipboard.writeText(text); $("#fb_copybtn").textContent = "Copied"; } catch (e) { $("#fb_text").select(); } };
+  };
+}
+
+/* ---------------- boot ---------------- */
+load();
+render();
+(async () => {
+  if (!window.claude || !window.claude.use) { runtimeReady = true; render(); return; }
+  const [sample, db, user] = await Promise.all([claude.use("sample"), claude.use("db"), claude.use("user")]);
+  SAMPLE = sample;
+  if (SAMPLE) { try { const lim = await SAMPLE.limits(); SAMPLE_TOOLS = !!lim.tools; } catch (e) { SAMPLE_TOOLS = false; } }
+  USER = user;
+  if (USER) { try { MY_ID = await USER.id(); } catch (e) {} try { IS_OWNER = !!(await USER.isOwner()); } catch (e) {} }
+  DB = db;
+  if (DB && IS_OWNER) {
+    const timer = setTimeout(() => { if (!feedbackRows) { feedbackErr = "Responses can't be reached right now. They'll appear when the connection returns."; render(); } }, 10000);
+    DB.collection("feedback").onSnapshot(snap => {
+      clearTimeout(timer); feedbackErr = null;
+      feedbackRows = snap.docs.map(d => d.data()).sort((a, b) => (b.ts || 0) - (a.ts || 0));
+      render();
+    }, err => { clearTimeout(timer); feedbackErr = "Couldn't load responses (" + err.code + ")."; render(); });
+  }
+  runtimeReady = true;
+  if (DB && MY_ID && !S.flags.feedback) {
+    try { const mine = await DB.doc("feedback/" + MY_ID).get(); if (mine.exists) { S.flags.feedback = true; save(); } } catch (e) {}
+  }
+  render();
+  if (nextWakeup()) needContinue = true, render();
+})();
+</script>
+
+</body>
+</html>
