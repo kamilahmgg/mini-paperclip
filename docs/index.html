@@ -260,11 +260,13 @@ label{display:block;color:var(--muted);font-size:12.5px;font-weight:500;margin:1
    Mini Paperclip (browser edition)
    A simplified replica of Paperclip — orchestration for a company of AI
    agents. Everything runs in this page: each tester gets their own
-   sandbox company saved in their browser. Agents think with Claude
-   (via the viewer's own Claude account) or follow a demo script.
+   sandbox company saved in their browser. Agents think with Claude (inside Claude), Gemini (on the
+   Vercel deployment) or follow a demo script.
    ===================================================================== */
 const STORE_KEY = "mini-paperclip-v1";
-const PRICES = { "Opus-class": [4, 20] };   // $/1M tokens for the estimate
+const PRICES = { claude: [4, 20], gemini: [0.25, 1.5], demo: [4, 20] };   // $/1M tokens, for the estimate only
+const GEMINI_ENDPOINT = "/api/agent";      // Vercel function that holds the Gemini key
+let GEMINI_OK = false, GEMINI_MODEL = "";
 const MAX_AUTO_HEARTBEATS = 10;              // per Board action, then ask to continue
 // Hosting outside Claude (e.g. GitHub Pages): agents use the demo script there.
 const CLAUDE_URL = "https://claude.ai/artifact/QcWpeFoT5RF3a71dq6xTR9";   // the version with live Claude agents
@@ -383,7 +385,7 @@ function setStatus(i, status, actor, wp) {
 function rollMonth(a) { if (a.spent_month !== monthKey()) { a.spent_month = monthKey(); a.spent_cents = 0; } }
 function overBudget(a) { rollMonth(a); return a.monthly_budget_cents > 0 && a.spent_cents >= a.monthly_budget_cents; }
 function recordCost(a, run, tin, tout) {
-  const [pin, pout] = PRICES["Opus-class"];
+  const [pin, pout] = PRICES[run.adapter] || PRICES.claude;
   const cents = (tin * pin + tout * pout) / 1e6 * 100;
   rollMonth(a);
   const before = a.spent_cents; a.spent_cents += cents;
@@ -532,6 +534,56 @@ async function runClaude(a, run, w, tb) {
   }
 }
 
+/* Gemini, through the Vercel function (the key stays on the server) */
+const GEMINI_SYSTEM = "Work like a capable employee. Use your tools to act; never just describe what you would do. When finished for this heartbeat, reply with one or two sentences saying what you did.";
+async function runGemini(a, run, w, tb) {
+  const contents = [{ role: "user", parts: [{ text: agentBrief(a, w) }] }];
+  for (let turn = 0; turn < 10; turn++) {
+    if (a.status !== "active" || S.settings.kill) { run.transcript.push("[stopped by the Board]"); break; }
+    currentCtl = new AbortController();
+    let r, data;
+    try {
+      r = await fetch(GEMINI_ENDPOINT, { method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ system: GEMINI_SYSTEM, contents }), signal: currentCtl.signal });
+      data = await r.json().catch(() => ({}));
+    } catch (e) {
+      throw { code: e && e.name === "AbortError" ? "cancelled" : "upstream_error", message: "Could not reach the AI service" };
+    } finally { currentCtl = null; }
+    if (!r.ok) throw { code: r.status === 429 ? "rate_limited" : "upstream_error", message: data.error || ("HTTP " + r.status) };
+    const u = data.usageMetadata || {};
+    recordCost(a, run, u.promptTokenCount || 0, (u.candidatesTokenCount || 0) + (u.thoughtsTokenCount || 0));
+    const cand = (data.candidates || [])[0];
+    const content = cand && cand.content;
+    if (!content || !Array.isArray(content.parts) || !content.parts.length) {
+      run.transcript.push("[AI ended without a reply" + (cand && cand.finishReason ? ": " + cand.finishReason : "") + "]");
+      break;
+    }
+    contents.push(content);   // keep the model's turn unchanged (includes thought signatures)
+    const calls = [];
+    for (const part of content.parts) {
+      if (part.text && !part.thought && part.text.trim()) run.transcript.push("💬 " + part.text.trim().slice(0, 1200));
+      if (part.functionCall) calls.push(part.functionCall);
+    }
+    save(); renderSoon();
+    if (!calls.length) break;
+    const responses = calls.map(fc => {
+      let out;
+      try {
+        if (a.status !== "active" || S.settings.kill) out = { error: "The Board has paused you. Stop now." };
+        else if (typeof tb[fc.name] !== "function") out = { error: "Unknown tool " + fc.name };
+        else out = tb[fc.name](fc.args && typeof fc.args === "object" ? fc.args : {});
+      } catch (e) { out = { error: String(e && e.message || e) }; }
+      run.transcript.push(`🔧 ${fc.name}(${JSON.stringify(fc.args || {}).slice(0, 220)}) → ${JSON.stringify(out).slice(0, 220)}`);
+      const resp = { name: fc.name, response: out };
+      if (fc.id) resp.id = fc.id;
+      return { functionResponse: resp };
+    });
+    contents.push({ role: "user", parts: responses });
+    save(); renderSoon();
+    if (overBudget(a)) { run.transcript.push("[budget used up mid-heartbeat]"); break; }
+  }
+}
+
 /* scripted behaviour for demo mode */
 const ROLE_TASKS = {
   research: ["Market research: target customers & competitors", "Identify our target customer segments, their needs, and the top 3 competitors. Recommend where we can win."],
@@ -587,7 +639,7 @@ async function runSimulated(a, run, w, tb) {
       await step(run, `💬 Waiting on ${kids.filter(c => c.status !== "done").map(c => c.identifier).join(", ")}. Ending heartbeat.`, 300);
     } else {
       await step(run, `💬 Working on ${issue.identifier}…`, 1100);
-      const wp = DELIVERABLES[roleKey(a)] || `## ${a.title}\nCompleted "${issue.title}". (Demo script: switch to Claude mode for real work.)`;
+      const wp = DELIVERABLES[roleKey(a)] || `## ${a.title}\nCompleted "${issue.title}". (Demo script: switch to real AI for real work.)`;
       const res = tb.update_issue({ issue_id: issue.identifier, status: "done", work_product: wp });
       await step(run, `🔧 update_issue(${issue.identifier}, done) → ${JSON.stringify(res)}`);
     }
@@ -595,10 +647,14 @@ async function runSimulated(a, run, w, tb) {
 }
 
 /* ---------------- heartbeat engine ---------------- */
-function useClaude() {
-  if (S.settings.mode === "demo") return false;
-  return !!(SAMPLE && SAMPLE_TOOLS);
+function aiName() {
+  if (S.settings.mode === "demo") return null;
+  if (SAMPLE && SAMPLE_TOOLS) return "Claude";
+  if (GEMINI_OK) return "Gemini";
+  return null;
 }
+function aiAvailable() { return !!((SAMPLE && SAMPLE_TOOLS) || GEMINI_OK); }
+function useClaude() { return !!aiName(); }   // "use real AI" (Claude or Gemini)
 async function executeWakeup(w) {
   const a = agent(w.agent_id);
   if (!a || a.status !== "active") { w.status = "skipped"; return; }
@@ -606,7 +662,7 @@ async function executeWakeup(w) {
     w.status = "skipped"; a.status = "paused"; a.pause_reason = "budget";
     log("System", "agent.paused", `${a.name} hit the monthly budget hard stop`); save(); return;
   }
-  const adapter = useClaude() ? "claude" : "demo";
+  const adapter = aiName() === "Claude" ? "claude" : aiName() === "Gemini" ? "gemini" : "demo";
   const run = { id: nid("run"), agent_id: a.id, status: "running", adapter, started: now(), ended: null,
     reasons: w.reasons.map(r => r.reason), transcript: [], tokens_in: 0, tokens_out: 0, cost_cents: 0 };
   S.runs.unshift(run); S.runs.length = Math.min(S.runs.length, 120);
@@ -615,7 +671,9 @@ async function executeWakeup(w) {
   save(); render();
   const tb = makeToolbox(a, run);
   try {
-    if (adapter === "claude") await runClaude(a, run, w, tb); else await runSimulated(a, run, w, tb);
+    if (adapter === "claude") await runClaude(a, run, w, tb);
+    else if (adapter === "gemini") await runGemini(a, run, w, tb);
+    else await runSimulated(a, run, w, tb);
     run.status = "succeeded";
   } catch (e) {
     run.status = "failed";
@@ -636,15 +694,15 @@ function handleSampleError(code) {
     notice = { kind: "warn", text: "Claude isn't available for this page, so agents switched to the demo script. You can still test the whole flow." };
     autoBudget = 0;
   } else if (code === "rate_limited") {
-    notice = { kind: "warn", text: "Claude says you've hit a usage limit. Wait a bit, then press Continue, or switch to the demo script." };
+    notice = { kind: "warn", text: "The AI hit a usage limit. Wait a minute, then press Continue, or switch to the demo script." };
     autoBudget = 0;
   } else if (code === "cancelled") {
     notice = { kind: "warn", text: "Stopped. Queued heartbeats are paused until you continue." };
     autoBudget = 0;
   } else if (code === "refused") {
-    notice = { kind: "bad", text: "Claude declined that heartbeat. Try rewording the issue." };
+    notice = { kind: "bad", text: "The AI declined that heartbeat. Try rewording the issue." };
   } else {
-    notice = { kind: "bad", text: "A heartbeat failed because of a connection problem. Press Continue to try the queue again." };
+    notice = { kind: "bad", text: "A heartbeat failed because the AI service didn't answer. Press Continue to try the queue again." };
     autoBudget = 0;
   }
 }
@@ -698,7 +756,7 @@ function render() {
   $("#nav").innerHTML = items.map(([k, l, n, hot]) => k === "sep" ? `<div class="sep"></div>` : k === "g" ? `<div class="group">${l}</div>` :
     `<a href="#${k}" class="${view === k ? "on" : ""}">${l}${n ? `<span class="count ${hot ? "hot" : ""}">${n}</span>` : ""}</a>`).join("");
   $("#kill").checked = !!S.settings.kill;
-  $("#mode").innerHTML = useClaude() ? `<span class="dot" style="background:var(--good)"></span>Agents think with Claude` : `<span class="dot" style="background:var(--warn)"></span>Agents follow the demo script`;
+  $("#mode").innerHTML = aiName() ? `<span class="dot" style="background:var(--good)"></span>Agents think with ${aiName()}` : `<span class="dot" style="background:var(--warn)"></span>Agents follow the demo script`;
   $("#main").innerHTML = (VIEWS[view] || VIEWS.start)();
   renderDrawer();
   wireRatings();
@@ -725,7 +783,7 @@ function banners() {
   if (S.settings.kill) h += `<div class="banner bad"><span>Kill switch is on. No heartbeats will run.</span><button data-act="killoff">Turn off</button></div>`;
   const running = S.runs.find(r => r.status === "running");
   const queued = S.wakeups.filter(w => w.status === "queued").length;
-  if (running) h += `<div class="banner"><span><span class="dot on"></span><b>${esc(aname(running.agent_id))}</b> is working${running.adapter === "claude" ? " with Claude" : ""}… ${queued ? `<span class="muted">${queued} more queued</span>` : ""}</span>${running.adapter === "claude" ? `<button data-act="stop">Stop</button>` : ""}</div>`;
+  if (running) h += `<div class="banner"><span><span class="dot on"></span><b>${esc(aname(running.agent_id))}</b> is working${running.adapter === "claude" ? " with Claude" : running.adapter === "gemini" ? " with Gemini" : ""}… ${queued ? `<span class="muted">${queued} more queued</span>` : ""}</span>${running.adapter !== "demo" ? `<button data-act="stop">Stop</button>` : ""}</div>`;
   else if (needContinue && queued) h += `<div class="banner warn"><span>${queued} heartbeat(s) waiting. Agents pause after ${MAX_AUTO_HEARTBEATS} runs so you stay in control.</span><button class="primary" data-act="continue">Continue</button></div>`;
   return h;
 }
@@ -740,9 +798,9 @@ function approvalCard(ap) {
   return `<div class="card" style="border-color:var(--warn);margin-bottom:10px"><div class="row between" style="align-items:flex-start"><div style="min-width:0;flex:1"><span class="pill s-pending">hire request</span> <b>${esc(p.name)}</b>, ${esc(p.title)}<div class="muted small">Requested by ${esc(aname(ap.requested_by))} · would report to ${esc(aname(p.reports_to))} · budget $${esc(p.monthly_budget_usd)}/mo · ${ago(ap.created)}</div><div style="margin-top:6px">${esc(p.job_description)}</div></div><div class="row"><button class="ok" data-approve="${ap.id}">Approve</button><button class="danger" data-reject="${ap.id}">Reject</button></div></div></div>`;
 }
 function modeSwitch() {
-  const claudeOk = SAMPLE && SAMPLE_TOOLS;
-  return `<div class="row"><span class="small muted">Agents:</span><div class="seg"><button class="${useClaude() ? "on" : ""}" data-mode="auto" ${claudeOk ? "" : "disabled title='Claude is not available in this view'"}>Claude</button><button class="${useClaude() ? "" : "on"}" data-mode="demo">Demo script</button></div>
-  ${useClaude() ? `<div class="seg"><button class="${S.settings.tier === "quick" ? "on" : ""}" data-tier="quick">Fast</button><button class="${S.settings.tier === "default" ? "on" : ""}" data-tier="default">Thorough</button></div>` : ""}</div>`;
+  const claudeOk = aiAvailable();
+  return `<div class="row"><span class="small muted">Agents:</span><div class="seg"><button class="${useClaude() ? "on" : ""}" data-mode="auto" ${claudeOk ? "" : "disabled title='Real AI is not available in this view'"}>${SAMPLE && SAMPLE_TOOLS ? "Claude" : GEMINI_OK ? "Gemini" : "Real AI"}</button><button class="${useClaude() ? "" : "on"}" data-mode="demo">Demo script</button></div>
+  ${aiName() === "Claude" ? `<div class="seg"><button class="${S.settings.tier === "quick" ? "on" : ""}" data-tier="quick">Fast</button><button class="${S.settings.tier === "default" ? "on" : ""}" data-tier="default">Thorough</button></div>` : ""}</div>`;
 }
 
 /* tester checklist, detected from what the tester has done */
@@ -780,7 +838,7 @@ const TERMS = [
 ];
 
 function hostBanner() {
-  if (IN_CLAUDE) return "";
+  if (IN_CLAUDE || GEMINI_OK) return "";
   return `<div class="banner"><span>This public copy runs the agents on the demo script. To watch agents think with real AI, open the <a href="${CLAUDE_URL}" target="_blank" rel="noopener">Claude version</a> (needs a free Claude account).</span></div>`;
 }
 function intro(k) {
@@ -814,7 +872,7 @@ start() {
       <div class="steps">${steps.map((s, k) => `<div class="step"><div class="check ${s.done ? "on" : ""}" aria-label="${s.done ? "done" : "not done"}">${s.done ? "✓" : k + 1}</div><div><b>${s.title}</b><div class="small muted">${s.body}</div></div></div>`).join("")}</div>
     </div>
     <div class="card"><h3>How agents think</h3>
-      <p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Claude:</b> each heartbeat is a real Claude call on your own Claude account. Claude asks your permission the first time.</p>
+      ${GEMINI_OK && !IN_CLAUDE ? `<p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Gemini:</b> each heartbeat is a real call to Google's Gemini AI. Nothing to sign up for. There's an hourly limit per visitor.</p>` : `<p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Claude:</b> each heartbeat is a real Claude call on your own Claude account. Claude asks your permission the first time.</p>`}
       <p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Demo script:</b> a fixed script. Instant, free and the same every time.</p>
       <p class="small muted" style="margin:8px 0 0">Brightside Snacks is a made-up example company. Rename it on the <a href="#company">Company</a> page to try your own business.</p>
     </div>
@@ -906,7 +964,7 @@ activity() { return `${banners()}<div class="eyebrow">Records</div><h1>Activity<
 company() {
   return `${banners()}<div class="eyebrow">Settings</div><h1>Company</h1><div class="sub">Your sandbox company's profile. Changes only affect your copy.</div>
   <div class="card"><label for="cn">Company name</label><input id="cn" value="${esc(S.company.name)}"><label for="cm">Mission</label><textarea id="cm">${esc(S.company.mission)}</textarea><div style="margin-top:12px"><button class="primary" data-act="savecompany">Save</button></div></div>
-  <h2>Agent thinking</h2><div class="card">${modeSwitch()}<div class="small muted" style="margin-top:8px">${SAMPLE && SAMPLE_TOOLS ? "Claude is available in this view." : "Claude isn't available in this view, so agents use the demo script."}</div></div>
+  <h2>Agent thinking</h2><div class="card">${modeSwitch()}<div class="small muted" style="margin-top:8px">${aiAvailable() ? (SAMPLE && SAMPLE_TOOLS ? "Claude" : "Gemini") + " is available in this view." : "Real AI isn't available in this view, so agents use the demo script."}</div></div>
   <h2>Start over</h2><div class="card"><div class="small muted" style="margin-bottom:10px">Erases your sandbox and reloads the Brightside Snacks template. Your submitted feedback is kept.</div><button class="danger" data-confirm="reset">Reset my sandbox</button></div>`;
 },
 feedback() {
@@ -982,7 +1040,7 @@ function agentDrawer(a) {
   <div style="margin-top:8px">${budgetBar(a)}</div></div>
   <h2>Assigned issues</h2><div class="card">${issueTable(mine)}</div>
   <h2>Heartbeat runs</h2>
-  ${runs.map(r => `<div class="card" style="margin-bottom:10px"><div class="row between"><div>${pill(r.status)} <span class="small muted">${r.adapter === "claude" ? "Claude" : "demo script"} · ${esc(r.reasons.join(", "))} · ${ago(r.started)}</span></div><span class="small muted">${money(r.cost_cents)} est.</span></div>
+  ${runs.map(r => `<div class="card" style="margin-bottom:10px"><div class="row between"><div>${pill(r.status)} <span class="small muted">${r.adapter === "claude" ? "Claude" : r.adapter === "gemini" ? "Gemini" : "demo script"} · ${esc(r.reasons.join(", "))} · ${ago(r.started)}</span></div><span class="small muted">${money(r.cost_cents)} est.</span></div>
     <div class="transcript" style="margin-top:8px">${r.transcript.map(t => `<div>${esc(t)}</div>`).join("") || (r.status === "running" ? `<div>${esc(liveText ? "💬 " + liveText.slice(-400) : "Thinking…")}</div>` : "…")}</div></div>`).join("") || `<div class="muted small">No heartbeats yet.</div>`}</div>`;
 }
 
@@ -1098,7 +1156,7 @@ function wireRatings() {
     const steps = checklist();
     const row = { name: draft.name.slice(0, 120), role: draft.role.slice(0, 160), clarity: draft.clarity || null, useful: draft.useful || null, trust: draft.trust || null,
       good: draft.good.slice(0, 4000), bad: draft.bad.slice(0, 4000), next: draft.next.slice(0, 2000),
-      progress: steps.filter(s => s.done).length + "/" + steps.length, mode: useClaude() ? "claude" : "demo", ts: now() };
+      progress: steps.filter(s => s.done).length + "/" + steps.length, mode: (aiName() || "demo").toLowerCase(), ts: now() };
     const status = $("#fb_status");
     if (DB && MY_ID) {
       status.textContent = "Saving…";
@@ -1118,7 +1176,13 @@ function wireRatings() {
 load();
 render();
 (async () => {
-  if (!window.claude || !window.claude.use) { runtimeReady = true; render(); return; }
+  if (!window.claude || !window.claude.use) {
+    try {
+      const r = await fetch(GEMINI_ENDPOINT, { method: "GET", headers: { "Accept": "application/json" } });
+      if (r.ok) { const j = await r.json(); GEMINI_OK = !!j.ok; GEMINI_MODEL = String(j.model || ""); }
+    } catch (e) {}
+    runtimeReady = true; render(); if (nextWakeup()) { needContinue = true; render(); } return;
+  }
   const [sample, db, user] = await Promise.all([claude.use("sample"), claude.use("db"), claude.use("user")]);
   SAMPLE = sample;
   if (SAMPLE) { try { const lim = await SAMPLE.limits(); SAMPLE_TOOLS = !!lim.tools; } catch (e) { SAMPLE_TOOLS = false; } }
