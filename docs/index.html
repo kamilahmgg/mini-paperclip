@@ -610,7 +610,7 @@ async function step(run, text, ms = 650) { run.transcript.push(text); save(); re
 async function runSimulated(a, run, w, tb) {
   const reps = directReports(a.id);
   const mine = tb.list_my_issues().issues.map(x => issueBy(x.id));
-  await step(run, `💬 [demo script] Woken (${w.reasons.map(r => r.reason).join(", ")}). ${mine.length} open issue(s).`);
+  await step(run, `💬 [demo run] Woken (${w.reasons.map(r => r.reason).join(", ")}). ${mine.length} open issue(s).`);
   for (const issue of mine) {
     recordCost(a, run, 2500, 600);
     const kids = S.issues.filter(c => c.parent_id === issue.id);
@@ -681,7 +681,12 @@ async function executeWakeup(w) {
     const code = e && e.code;
     run.transcript.push("❌ " + (code ? code + ": " + (e.message || "") : String(e && e.message || e)));
     if (e && e.text) run.transcript.push("💬 " + e.text.slice(-600));
-    handleSampleError(code);
+    if (adapter === "gemini" && (code === "rate_limited" || code === "upstream_error")) {
+      S.settings.mode = "demo";
+      w.reasons.forEach(r => enqueue(a.id, r.reason, r.issue_id));
+      notice = { kind: "warn", text: "Live AI hit its usage limit, so the agents switched to the demo run and kept going. You can switch back to Live AI later." };
+      log("System", "mode.fallback", "Live AI unavailable; switched to the demo run");
+    } else handleSampleError(code);
   }
   S.issues.forEach(i => { if (i.checked_out_by === run.id) i.checked_out_by = null; });
   run.ended = now(); w.status = "done";
@@ -692,10 +697,10 @@ function handleSampleError(code) {
   if (!code) return;
   if (["not_granted","sampling_disabled","not_declared","capability_disabled","capability_removed","tools_unavailable"].includes(code)) {
     SAMPLE_TOOLS = false;
-    notice = { kind: "warn", text: "Claude isn't available for this page, so agents switched to the demo script. You can still test the whole flow." };
+    notice = { kind: "warn", text: "Claude isn't available for this page, so agents switched to the demo run. You can still test the whole flow." };
     autoBudget = 0;
   } else if (code === "rate_limited") {
-    notice = { kind: "warn", text: "The AI hit a usage limit. Wait a minute, then press Continue, or switch to the demo script." };
+    notice = { kind: "warn", text: "The AI hit a usage limit. Wait a minute, then press Continue, or switch to the demo run." };
     autoBudget = 0;
   } else if (code === "cancelled") {
     notice = { kind: "warn", text: "Stopped. Queued heartbeats are paused until you continue." };
@@ -714,8 +719,9 @@ async function pump() {
   try {
     while (!S.settings.kill) {
       const w = nextWakeup(); if (!w) break;
-      if (autoBudget <= 0) { needContinue = true; break; }
-      autoBudget -= 1;
+      const live = !!aiName();   // the demo run is free, so it plays through without pausing
+      if (live && autoBudget <= 0) { needContinue = true; break; }
+      if (live) autoBudget -= 1;
       await executeWakeup(w);
       render();
     }
@@ -757,7 +763,7 @@ function render() {
   $("#nav").innerHTML = items.map(([k, l, n, hot]) => k === "sep" ? `<div class="sep"></div>` : k === "g" ? `<div class="group">${l}</div>` :
     `<a href="#${k}" class="${view === k ? "on" : ""}">${l}${n ? `<span class="count ${hot ? "hot" : ""}">${n}</span>` : ""}</a>`).join("");
   $("#kill").checked = !!S.settings.kill;
-  $("#mode").innerHTML = aiName() ? `<span class="dot" style="background:var(--good)"></span>Agents think with ${aiName()}` : `<span class="dot" style="background:var(--warn)"></span>Agents follow the demo script`;
+  $("#mode").innerHTML = aiName() ? `<span class="dot" style="background:var(--good)"></span>Agents think with ${aiName()}` : `<span class="dot" style="background:var(--warn)"></span>Demo run: a full company run, free`;
   $("#main").innerHTML = (VIEWS[view] || VIEWS.start)();
   renderDrawer();
   wireRatings();
@@ -800,7 +806,7 @@ function approvalCard(ap) {
 }
 function modeSwitch() {
   const claudeOk = aiAvailable();
-  return `<div class="row"><span class="small muted">Agents:</span><div class="seg"><button class="${useClaude() ? "on" : ""}" data-mode="auto" ${claudeOk ? "" : "disabled title='Real AI is not available in this view'"}>${SAMPLE && SAMPLE_TOOLS ? "Claude" : GEMINI_OK ? "Gemini" : "Real AI"}</button><button class="${useClaude() ? "" : "on"}" data-mode="demo">Demo script</button></div>
+  return `<div class="row"><span class="small muted">Agents:</span><div class="seg"><button class="${useClaude() ? "on" : ""}" data-mode="auto" ${claudeOk ? "" : "disabled title='Real AI is not available in this view'"}>${SAMPLE && SAMPLE_TOOLS ? "Claude" : GEMINI_OK ? "Live AI" : "Real AI"}</button><button class="${useClaude() ? "" : "on"}" data-mode="demo">Demo run</button></div>
   ${aiName() === "Claude" ? `<div class="seg"><button class="${S.settings.tier === "quick" ? "on" : ""}" data-tier="quick">Fast</button><button class="${S.settings.tier === "default" ? "on" : ""}" data-tier="default">Thorough</button></div>` : ""}</div>`;
 }
 
@@ -840,7 +846,7 @@ const TERMS = [
 
 function hostBanner() {
   if (IN_CLAUDE || GEMINI_OK) return "";
-  return `<div class="banner"><span>This public copy runs the agents on the demo script. To watch agents think with real AI, open the <a href="${CLAUDE_URL}" target="_blank" rel="noopener">Claude version</a> (needs a free Claude account).</span></div>`;
+  return `<div class="banner"><span>This public copy runs the agents on the demo run. To watch agents think with real AI, open the <a href="${CLAUDE_URL}" target="_blank" rel="noopener">Claude version</a> (needs a free Claude account).</span></div>`;
 }
 function intro(k) {
   const g = GUIDE.find(x => x[0] === k);
@@ -873,8 +879,8 @@ start() {
       <div class="steps">${steps.map((s, k) => `<div class="step"><div class="check ${s.done ? "on" : ""}" aria-label="${s.done ? "done" : "not done"}">${s.done ? "✓" : k + 1}</div><div><b>${s.title}</b><div class="small muted">${s.body}</div></div></div>`).join("")}</div>
     </div>
     <div class="card"><h3>How agents think</h3>
-      ${GEMINI_OK && !IN_CLAUDE ? `<p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Gemini:</b> each heartbeat is a real call to Google's Gemini AI. Nothing to sign up for. There's an hourly limit per visitor.</p>` : `<p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Claude:</b> each heartbeat is a real Claude call on your own Claude account. Claude asks your permission the first time.</p>`}
-      <p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Demo script:</b> a fixed script. Instant, free and the same every time.</p>
+      ${GEMINI_OK && !IN_CLAUDE ? `<p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Live AI:</b> each heartbeat is a real call to Google's Gemini AI. Nothing to sign up for. There's an hourly limit per visitor; if it's reached, agents switch to the demo run.</p>` : `<p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Claude:</b> each heartbeat is a real Claude call on your own Claude account. Claude asks your permission the first time.</p>`}
+      <p class="small muted" style="margin:8px 0 0"><b style="color:var(--fg)">Demo run:</b> a complete run of the company, start to finish, with no pauses. Free, reliable and the same every time.${GEMINI_OK && !IN_CLAUDE ? " This is where everyone starts." : ""}</p>
       <p class="small muted" style="margin:8px 0 0">Brightside Snacks is a made-up example company. Rename it on the <a href="#company">Company</a> page to try your own business.</p>
     </div>
   </div>
@@ -965,7 +971,7 @@ activity() { return `${banners()}<div class="eyebrow">Records</div><h1>Activity<
 company() {
   return `${banners()}<div class="eyebrow">Settings</div><h1>Company</h1><div class="sub">Your sandbox company's profile. Changes only affect your copy.</div>
   <div class="card"><label for="cn">Company name</label><input id="cn" value="${esc(S.company.name)}"><label for="cm">Mission</label><textarea id="cm">${esc(S.company.mission)}</textarea><div style="margin-top:12px"><button class="primary" data-act="savecompany">Save</button></div></div>
-  <h2>Agent thinking</h2><div class="card">${modeSwitch()}<div class="small muted" style="margin-top:8px">${aiAvailable() ? (SAMPLE && SAMPLE_TOOLS ? "Claude" : "Gemini") + " is available in this view." : "Real AI isn't available in this view, so agents use the demo script."}</div></div>
+  <h2>Agent thinking</h2><div class="card">${modeSwitch()}<div class="small muted" style="margin-top:8px">${aiAvailable() ? (SAMPLE && SAMPLE_TOOLS ? "Claude" : "Gemini") + " is available in this view." : "Real AI isn't available in this view, so agents use the demo run."}</div></div>
   <h2>Start over</h2><div class="card"><div class="small muted" style="margin-bottom:10px">Erases your sandbox and reloads the Brightside Snacks template. Your submitted feedback is kept.</div><button class="danger" data-confirm="reset">Reset my sandbox</button></div>`;
 },
 feedback() {
@@ -1181,6 +1187,8 @@ render();
     try {
       const r = await fetch(GEMINI_ENDPOINT, { method: "GET", headers: { "Accept": "application/json" } });
       if (r.ok) { const j = await r.json(); GEMINI_OK = !!j.ok; GEMINI_MODEL = String(j.model || ""); }
+      // Public site: start on the free demo run; live Gemini is opt-in (tester feedback).
+      if (GEMINI_OK && !S.flags.demo_default) { S.flags.demo_default = true; S.settings.mode = "demo"; save(); }
     } catch (e) {}
     runtimeReady = true; render(); if (nextWakeup()) { needContinue = true; render(); } return;
   }
